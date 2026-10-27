@@ -14,7 +14,9 @@ cd public
 
 git init
 git add -A
-git commit -m 'deploy'
+if ! git diff --cached --quiet; then
+  git commit -m 'deploy'
+fi
 
 # 如果你想要部署到 https://USERNAME.github.io
 git push -f git@github.com:PXdks/PXdks.github.io.git master
