@@ -1,0 +1,24 @@
+{
+    "name": "Farewell",
+    "version": "1.0.0",
+    "author": "reco_luan",
+    "scripts": {
+        "dev": "vuepress dev . --open --host \"localhost\"",
+        "build": "vuepress build .",
+        "deploy": "bash deploy.sh"
+    },
+    "devDependencies": {
+        "@vuepress-reco/vuepress-plugin-bgm-player": "^1.1.4",
+        "flowchart": "^1.2.0",
+        "vuepress": "1.8.2",
+        "vuepress-plugin-auto-sidebar": "^2.3.2",
+        "vuepress-plugin-helper-live2d": "^1.0.2",
+        "vuepress-plugin-meting": "^0.3.1",
+        "vuepress-plugin-music-bar": "^3.7.6",
+        "vuepress-plugin-permalink-pinyin": "^1.0.0",
+        "vuepress-plugin-sakura": "^1.1.0",
+        "vuepress-theme-reco": "1.6.10",
+        "webpack-dev-server": "^3.0.0"
+    },
+    "description": "my blog"
+}
