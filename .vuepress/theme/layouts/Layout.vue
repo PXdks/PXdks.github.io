@@ -3,6 +3,7 @@
     <component v-if="$frontmatter.home" :is="homeCom"/>
     <Page v-else :sidebar-items="sidebarItems"/>
     <Footer v-if="$frontmatter.home" class="footer" />
+    <Live2DWidget />
   </Common>
 </template>
 
@@ -13,13 +14,14 @@ import HomeBlog from '@theme/components/HomeBlog'
 import Page from '@theme/components/Page'
 import Footer from '@theme/components/Footer'
 import Common from '@theme/components/Common'
+import Live2DWidget from '@theme/components/Live2DWidget'
 import { resolveSidebarItems } from '@theme/helpers/utils'
 import moduleTransitonMixin from '@theme/mixins/moduleTransiton'
 import { useInstance } from '@theme/helpers/composable'
 
 export default defineComponent({
   mixins: [moduleTransitonMixin],
-  components: { HomeBlog, Home, Page, Common, Footer },
+  components: { HomeBlog, Home, Page, Common, Footer, Live2DWidget },
   setup (props, ctx) {
     const instance = useInstance()
 

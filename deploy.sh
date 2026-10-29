@@ -3,6 +3,10 @@
 # 确保脚本抛出遇到的错误
 set -e
 
+# VuePress 1.x 用的是 webpack 4，在 Node 17+ 下必须开启 legacy provider，
+# 否则构建会直接抛 ERR_OSSL_EVP_UNSUPPORTED
+export NODE_OPTIONS="${NODE_OPTIONS:-} --openssl-legacy-provider"
+
 # 生成静态文件
 npm run build
 
