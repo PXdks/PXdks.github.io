@@ -1,6 +1,11 @@
 <template>
   <div class="home-blog">
-    <div class="hero">
+    <div class="scroll-progress" aria-hidden="true"></div>
+    <div
+      class="hero"
+      @mousemove="handleHeroPointerMove"
+      @mouseleave="handleHeroPointerLeave"
+    >
       <transition name="hero-background">
         <div
           :key="heroImageUrl"
@@ -9,6 +14,7 @@
           aria-hidden="true"
         ></div>
       </transition>
+      <div class="hero-spotlight" aria-hidden="true"></div>
       <div class="hero-content">
         <ModuleTransition delay="0.02">
           <p v-if="recoShowModule" class="hero-kicker">
@@ -52,6 +58,14 @@
               查看归档 <span aria-hidden="true">→</span>
             </router-link>
           </div>
+        </ModuleTransition>
+        <ModuleTransition delay="0.16">
+          <ul v-if="recoShowModule" class="hero-stats">
+            <li v-for="stat in heroStats" :key="stat.key">
+              <strong>{{ stat.value }}</strong>
+              <span>{{ stat.label }}</span>
+            </li>
+          </ul>
         </ModuleTransition>
         <ModuleTransition delay="0.01">
           <a class="scroll-down" href="#latest-posts" aria-label="向下浏览文章" @click.prevent="scrollToPosts"></a>
@@ -116,7 +130,12 @@
 
     <ModuleTransition delay="0.16">
       <div v-show="recoShowModule" class="home-blog-wrapper">
-        <div id="latest-posts" class="blog-list">
+        <div
+          id="latest-posts"
+          class="blog-list"
+          @mousemove="handleListPointerMove"
+          @mouseleave="handleListPointerLeave"
+        >
           <div class="post-explorer" aria-label="文章筛选">
             <div class="explorer-heading">
               <div>
@@ -313,6 +332,12 @@ export default defineComponent({
     let heroHoverPaused = false;
     let heroFocusPaused = false;
 
+    // 鼠标视差：把指针位置写进 CSS 变量，真正的位置更新交给 rAF，避免每次移动都触发布局
+    let pointerFrame = null;
+    let pointerTarget = null;
+    // 概览数字滚动
+    let statFrame = null;
+
     const stopHeroAutoplay = () => {
       if (heroAutoplayTimer) {
         window.clearInterval(heroAutoplayTimer);
@@ -399,6 +424,155 @@ export default defineComponent({
       return `${current} / ${total}`;
     });
 
+    // ---------- 概览数字 ----------
+    const statDisplay = reactive({ posts: 0, categories: 0, tags: 0, saved: 0 });
+
+    const readStatTargets = () => ({
+      posts: (instance.$recoPosts || []).length,
+      categories: (instance.$categories && instance.$categories.list
+        ? instance.$categories.list
+        : []).length,
+      tags: instance.$tags && instance.$tags.list ? instance.$tags.list.length : 0,
+      saved: state.savedPostPaths.length,
+    });
+
+    const heroStats = computed(() => [
+      { key: "posts", label: "篇文章", value: statDisplay.posts },
+      { key: "categories", label: "个分类", value: statDisplay.categories },
+      { key: "tags", label: "个标签", value: statDisplay.tags },
+      { key: "saved", label: "篇收藏", value: statDisplay.saved },
+    ]);
+
+    const syncStats = () => {
+      const targets = readStatTargets();
+      statDisplay.posts = targets.posts;
+      statDisplay.categories = targets.categories;
+      statDisplay.tags = targets.tags;
+      statDisplay.saved = targets.saved;
+    };
+
+    const animateStats = () => {
+      const targets = readStatTargets();
+      if (state.reducedMotion) {
+        syncStats();
+        return;
+      }
+      const startedAt = Date.now();
+      const duration = 900;
+      const tick = () => {
+        const progress = Math.min(1, (Date.now() - startedAt) / duration);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        statDisplay.posts = Math.round(targets.posts * eased);
+        statDisplay.categories = Math.round(targets.categories * eased);
+        statDisplay.tags = Math.round(targets.tags * eased);
+        statDisplay.saved = Math.round(targets.saved * eased);
+        statFrame = progress < 1 ? window.requestAnimationFrame(tick) : null;
+      };
+      statFrame = window.requestAnimationFrame(tick);
+    };
+
+    // ---------- Hero 鼠标视差 ----------
+    const applyHeroPointer = () => {
+      pointerFrame = null;
+      if (!pointerTarget) return;
+      const { el, nx, ny, px, py } = pointerTarget;
+      el.style.setProperty("--hero-mx", nx.toFixed(4));
+      el.style.setProperty("--hero-my", ny.toFixed(4));
+      el.style.setProperty("--hero-px", px);
+      el.style.setProperty("--hero-py", py);
+      el.style.setProperty("--hero-active", "1");
+    };
+
+    const handleHeroPointerMove = (event) => {
+      const el = event.currentTarget;
+      if (state.reducedMotion || !el) return;
+      const rect = el.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const ratioX = (event.clientX - rect.left) / rect.width;
+      const ratioY = (event.clientY - rect.top) / rect.height;
+      pointerTarget = {
+        el,
+        nx: ratioX - 0.5,
+        ny: ratioY - 0.5,
+        px: `${(ratioX * 100).toFixed(2)}%`,
+        py: `${(ratioY * 100).toFixed(2)}%`,
+      };
+      if (pointerFrame === null) {
+        pointerFrame = window.requestAnimationFrame(applyHeroPointer);
+      }
+    };
+
+    const handleHeroPointerLeave = (event) => {
+      const el = event.currentTarget;
+      if (pointerFrame !== null) {
+        window.cancelAnimationFrame(pointerFrame);
+        pointerFrame = null;
+      }
+      pointerTarget = null;
+      if (!el) return;
+      el.style.setProperty("--hero-active", "0");
+      el.style.setProperty("--hero-mx", "0");
+      el.style.setProperty("--hero-my", "0");
+    };
+
+    // ---------- 卡片 3D 倾斜 ----------
+    // 事件委托到列表容器，单张卡片不必各自绑定监听
+    const TILT_RANGE = 10; // 指针从中心到边缘，对应 ±5deg
+    let tiltFrame = null;
+    let tiltPayload = null;
+    let tiltedItem = null;
+
+    const resetCardTilt = (item) => {
+      if (!item) return;
+      item.style.setProperty("--tilt-x", "0deg");
+      item.style.setProperty("--tilt-y", "0deg");
+    };
+
+    const applyCardTilt = () => {
+      tiltFrame = null;
+      if (!tiltPayload) return;
+      const { item, tiltX, tiltY } = tiltPayload;
+      item.style.setProperty("--tilt-x", `${tiltX.toFixed(2)}deg`);
+      item.style.setProperty("--tilt-y", `${tiltY.toFixed(2)}deg`);
+    };
+
+    const handleListPointerMove = (event) => {
+      // 紧凑列表卡片很矮，倾斜反而显得抖；减少动态效果时一律关闭
+      if (state.reducedMotion || state.compactPosts) return;
+      const target = event.target;
+      const item = target && target.closest ? target.closest(".abstract-item") : null;
+
+      if (tiltedItem && tiltedItem !== item) {
+        resetCardTilt(tiltedItem);
+        tiltedItem = null;
+      }
+      if (!item) return;
+
+      const rect = item.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const ratioX = (event.clientX - rect.left) / rect.width - 0.5;
+      const ratioY = (event.clientY - rect.top) / rect.height - 0.5;
+      tiltPayload = {
+        item,
+        tiltX: -ratioY * TILT_RANGE,
+        tiltY: ratioX * TILT_RANGE,
+      };
+      tiltedItem = item;
+      if (tiltFrame === null) {
+        tiltFrame = window.requestAnimationFrame(applyCardTilt);
+      }
+    };
+
+    const handleListPointerLeave = () => {
+      resetCardTilt(tiltedItem);
+      tiltedItem = null;
+      tiltPayload = null;
+      if (tiltFrame !== null) {
+        window.cancelAnimationFrame(tiltFrame);
+        tiltFrame = null;
+      }
+    };
+
     const categoryOptions = computed(() => instance.$categories.list || []);
     const filteredPosts = computed(() => {
       const query = state.postQuery.trim().toLocaleLowerCase();
@@ -442,6 +616,13 @@ export default defineComponent({
 
     const updateCoverNavbar = () => {
       document.body.classList.toggle("home-nav-scrolled", window.pageYOffset > 72);
+      // 顶部阅读进度：驱动 .scroll-progress 的 scaleX
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = scrollable > 0 ? window.pageYOffset / scrollable : 0;
+      document.documentElement.style.setProperty(
+        "--scroll-progress",
+        Math.min(1, Math.max(0, progress)).toFixed(4)
+      );
     };
 
     onMounted(() => {
@@ -493,6 +674,7 @@ export default defineComponent({
         state.savedPostPaths = [];
       }
       document.addEventListener("visibilitychange", handleHeroVisibility);
+      animateStats();
       startHeroAutoplay();
     });
 
@@ -501,6 +683,19 @@ export default defineComponent({
       window.removeEventListener("scroll", updateCoverNavbar);
       document.removeEventListener("visibilitychange", handleHeroVisibility);
       stopHeroAutoplay();
+      if (statFrame !== null) {
+        window.cancelAnimationFrame(statFrame);
+        statFrame = null;
+      }
+      if (pointerFrame !== null) {
+        window.cancelAnimationFrame(pointerFrame);
+        pointerFrame = null;
+      }
+      if (tiltFrame !== null) {
+        window.cancelAnimationFrame(tiltFrame);
+        tiltFrame = null;
+      }
+      resetCardTilt(tiltedItem);
       document.body.classList.remove("home-cover-page", "home-nav-scrolled");
     });
 
@@ -510,8 +705,14 @@ export default defineComponent({
       heroImages: HERO_IMAGES,
       heroImageUrl,
       heroCounter,
+      heroStats,
+      statDisplay,
       categoryOptions,
       filteredPosts,
+      handleHeroPointerMove,
+      handleHeroPointerLeave,
+      handleListPointerMove,
+      handleListPointerLeave,
       toggleHeroAutoplay,
       pauseHeroForHover,
       resumeHeroForHover,
@@ -572,6 +773,8 @@ export default defineComponent({
       this.savedPostPaths = saved
         ? [...new Set([...this.savedPostPaths, path])]
         : this.savedPostPaths.filter((savedPath) => savedPath !== path);
+      // 收藏数变化时不必重跑滚动动画，直接同步终值
+      if (this.statDisplay) this.statDisplay.saved = this.savedPostPaths.length;
     },
     openRandomPost() {
       if (!this.filteredPosts.length) return;
@@ -606,6 +809,20 @@ export default defineComponent({
 .home-blog {
   padding: 0;
   margin: 0px auto;
+
+  // 顶部阅读进度条，由 --scroll-progress 驱动
+  .scroll-progress {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    width: 100%;
+    height: 2px;
+    transform: scaleX(var(--scroll-progress, 0));
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, #1c8a5c, #35d39a 58%, #7fe3c0);
+    pointer-events: none;
+  }
 
   .scroll-down::after {
     content: '';
@@ -651,6 +868,29 @@ export default defineComponent({
     overflow: hidden;
     background: #111827;
 
+    // 鼠标位置由 JS 写入：-1 ~ 1 的归一化偏移 + 光斑落点百分比
+    --hero-mx: 0;
+    --hero-my: 0;
+    --hero-px: 50%;
+    --hero-py: 50%;
+    --hero-active: 0;
+
+    // 跟随光标的一束柔光，桌面端才有意义
+    .hero-spotlight {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      opacity: var(--hero-active);
+      background: radial-gradient(
+        360px circle at var(--hero-px) var(--hero-py),
+        rgba(255, 255, 255, .17),
+        rgba(255, 255, 255, .05) 42%,
+        transparent 68%
+      );
+      transition: opacity .4s ease;
+    }
+
     .hero-background {
       position: absolute;
       inset: 0;
@@ -677,20 +917,44 @@ export default defineComponent({
       position: absolute;
       inset: 0;
       z-index: -1;
+      // 两层色光叠在照片上，再由两层渐变压暗，保留原有遮罩逻辑
       background:
-        linear-gradient(90deg, rgba(9, 17, 30, .56), rgba(9, 17, 30, .2) 70%),
-        linear-gradient(180deg, rgba(9, 17, 30, .08), rgba(9, 17, 30, .38));
+        radial-gradient(closest-side, rgba(56, 189, 148, .3), transparent 72%) 12% 26% / 46vw 46vw no-repeat,
+        radial-gradient(closest-side, rgba(110, 150, 255, .22), transparent 72%) 86% 72% / 50vw 50vw no-repeat,
+        linear-gradient(90deg, rgba(7, 14, 26, .64), rgba(7, 14, 26, .16) 72%),
+        linear-gradient(180deg, rgba(7, 14, 26, .1), rgba(7, 14, 26, .3) 60%, rgba(7, 14, 26, .55));
     }
 
     .hero-content {
       position: relative;
       z-index: 1;
       max-width: 760px;
-      padding: 2.5rem 3rem;
-      border: 1px solid rgba(255, 255, 255, .24);
-      border-radius: 24px;
-      background: rgba(18, 30, 48, .2);
-      backdrop-filter: blur(5px);
+      padding: 3.1rem 3.5rem;
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 30px;
+      background: linear-gradient(155deg, rgba(22, 36, 56, .42), rgba(8, 15, 26, .24));
+      backdrop-filter: blur(18px) saturate(1.18);
+
+      // 只在带精确指针的设备上跟随鼠标，触屏保持静止
+      @media (hover: hover) and (pointer: fine) {
+        transform: translate3d(
+          calc(var(--hero-mx) * 12px),
+          calc(var(--hero-my) * 12px + var(--hero-lift)),
+          0
+        );
+      }
+
+      // 顶部一道极细的高光，模拟玻璃边缘的折射
+      &::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 12%;
+        right: 12%;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .55), transparent);
+        opacity: .8;
+      }
     }
 
     .hero-carousel {
@@ -829,13 +1093,17 @@ export default defineComponent({
     }
 
     h1 {
-      color: #fff;
       display: block;
-      margin: 0 auto 1.8rem;
-      font-size: clamp(2.5rem, 6vw, 4rem);
-      line-height: 1.15;
-      text-shadow: 0 2px 24px rgba(0, 0, 0, .25);
-
+      margin: 0 auto 1.6rem;
+      color: #fff;
+      font-size: clamp(2.6rem, 6.4vw, 4.4rem);
+      line-height: 1.1;
+      letter-spacing: -.022em;
+      background: linear-gradient(102deg, #ffffff 16%, #d8fff1 56%, #7fe3c0 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 3px 30px rgba(0, 0, 0, .34));
     }
 
     .description {
@@ -876,12 +1144,76 @@ export default defineComponent({
     }
 
     .hero-action-primary {
-      border-color: $accentColor;
-      background: $accentColor;
+      position: relative;
+      overflow: hidden;
+      border-color: transparent;
+      background: linear-gradient(118deg, #1c8a5c 0%, #35d39a 55%, #1c8a5c 100%);
+      box-shadow: 0 14px 34px -12px rgba(53, 211, 154, .72);
+
+      // 悬停时一道白光斜掠而过
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(100deg, transparent 32%, rgba(255, 255, 255, .52) 50%, transparent 68%);
+        transform: translateX(-130%);
+        transition: transform .75s cubic-bezier(.22, 1, .36, 1);
+      }
+
+      &:hover {
+        box-shadow: 0 18px 44px -12px rgba(53, 211, 154, .88);
+
+        &::after {
+          transform: translateX(130%);
+        }
+      }
     }
 
     .hero-action-secondary {
-      background: rgba(255, 255, 255, .12);
+      border-color: rgba(255, 255, 255, .44);
+      background: rgba(255, 255, 255, .1);
+      backdrop-filter: blur(10px);
+
+      &:hover {
+        border-color: rgba(255, 255, 255, .82);
+        background: rgba(255, 255, 255, .2);
+      }
+    }
+
+    .hero-stats {
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: .35rem 2.4rem;
+      margin: 2rem 0 0;
+      padding: 1.15rem 0 0;
+      list-style: none;
+      border-top: 1px solid rgba(255, 255, 255, .16);
+
+      li {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: .12rem;
+        min-width: 4.6rem;
+      }
+
+      strong {
+        color: #fff;
+        font-size: 1.55rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.12;
+        text-shadow: 0 2px 14px rgba(0, 0, 0, .28);
+      }
+
+      span {
+        color: rgba(255, 255, 255, .7);
+        font-size: .74rem;
+        letter-spacing: .05em;
+        white-space: nowrap;
+      }
     }
 
     .scroll-down {
@@ -1061,6 +1393,20 @@ export default defineComponent({
 
       .hero-actions {
         margin-top: 1.25rem;
+      }
+
+      .hero-stats {
+        gap: .3rem 1.15rem;
+        margin-top: 1.2rem;
+        padding-top: .85rem;
+
+        li {
+          min-width: 3.9rem;
+        }
+
+        strong {
+          font-size: 1.28rem;
+        }
       }
 
       .action-button {
