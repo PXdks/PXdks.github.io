@@ -8,9 +8,9 @@
               <h1 class="title">{{$page.title}}</h1>
               <PageInfo :pageInfo="$page" :showAccessNumber="showAccessNumber"></PageInfo>
             </div>
-            <ReadingExperience v-if="$page.path.indexOf('/blogs/') === 0" />
+            <ReadingBuddy v-if="$page.path.indexOf('/blogs/') === 0" />
           </div>
-          <ReadingBuddy v-if="$page.path.indexOf('/blogs/') === 0" />
+          <ReadingExperience v-if="$page.path.indexOf('/blogs/') === 0" />
         </div>
         <!-- 这里使用 v-show，否则影响 SSR -->
         <Content class="theme-reco-content" />

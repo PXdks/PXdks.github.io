@@ -1,7 +1,7 @@
 <template>
   <div class="theme-container" :class="pageClasses">
     <div v-if="!absoluteEncryption">
-      <transition name="fade">
+      <transition name="loading-out">
         <LoadingPage v-show="firstLoad" class="loading-wrapper" />
       </transition>
 
@@ -53,11 +53,13 @@ import Navbar from '@theme/components/Navbar'
 import Sidebar from '@theme/components/Sidebar'
 import PersonalInfo from '@theme/components/PersonalInfo'
 import Password from '@theme/components/Password'
-import { setTimeout } from 'timers'
+// 局部注册以覆盖 @vuepress-reco/loading-page 全局注入的吃豆人加载页，
+// 换成与站点同一套视觉语言的深色品牌加载页
+import LoadingPage from '@theme/components/LoadingPage'
 import { useInstance } from '@theme/helpers/composable'
 
 export default defineComponent({
-  components: { Sidebar, Navbar, Password, PersonalInfo },
+  components: { Sidebar, Navbar, Password, PersonalInfo, LoadingPage },
 
   props: {
     sidebar: {
@@ -148,11 +150,41 @@ export default defineComponent({
       isSidebarOpen.value = typeof to === 'boolean' ? to : !isSidebarOpen.value
     }
     const handleLoading = () => {
-      const time = instance.$frontmatter.home && sessionStorage.getItem('firstLoad') == undefined ? 1000 : 0
-      setTimeout(() => {
+      const isFirstVisit = sessionStorage.getItem('firstLoad') == undefined
+      // 加载页只在「首页 + 本次会话首次访问」展示，其余情况直接放行
+      if (!instance.$frontmatter.home || !isFirstVisit) {
         firstLoad.value = false
-        if (sessionStorage.getItem('firstLoad') == undefined) sessionStorage.setItem('firstLoad', false)
-      }, time)
+        return
+      }
+      sessionStorage.setItem('firstLoad', false)
+
+      const mountedAt = Date.now()
+      // 下限保证动画能走完一个完整节奏，不会闪一下就没；
+      // 上限兜底，避免个别资源卡住时把内容一直挡在外面
+      const MIN_DURATION = 1200
+      const MAX_DURATION = 2600
+      // 挂载后至少停留这么久，否则退场动画没有落点，会显得很突兀
+      const MIN_AFTER_MOUNT = 400
+
+      const tick = () => {
+        // 以「页面导航开始」为基准计时：CSS 动画在 HTML 解析时就已经开始了，
+        // 如果脚本加载慢，挂载时动画其实早已跑完，不该再让用户多等
+        const pageElapsed = window.performance && window.performance.now
+          ? window.performance.now()
+          : Date.now() - mountedAt
+        const sinceMount = Date.now() - mountedAt
+        const ready = document.readyState === 'complete'
+
+        if (
+          (pageElapsed >= MIN_DURATION && sinceMount >= MIN_AFTER_MOUNT && ready) ||
+          pageElapsed >= MAX_DURATION
+        ) {
+          firstLoad.value = false
+        } else {
+          window.requestAnimationFrame(tick)
+        }
+      }
+      window.requestAnimationFrame(tick)
     }
 
     // 首次渲染时，recoShowModule 直接为 true，否则锚点失效

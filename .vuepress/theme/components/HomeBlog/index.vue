@@ -3,6 +3,7 @@
     <div class="scroll-progress" aria-hidden="true"></div>
     <div
       class="hero"
+      :class="{ 'wallpaper-focus': wallpaperFocus }"
       @mousemove="handleHeroPointerMove"
       @mouseleave="handleHeroPointerLeave"
     >
@@ -126,6 +127,24 @@
           <span>换一张</span>
         </button>
       </div>
+      <button
+        v-if="recoShowModule"
+        class="wallpaper-focus-toggle"
+        type="button"
+        :aria-pressed="wallpaperFocus ? 'true' : 'false'"
+        :aria-label="wallpaperFocus ? '退出沉浸看壁纸' : '沉浸看壁纸'"
+        :title="wallpaperFocus ? '显示首页内容' : '沉浸看壁纸'"
+        @click="wallpaperFocus = !wallpaperFocus"
+      >
+        <svg v-if="!wallpaperFocus" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M3 3l18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3.1 3.7M6.2 6.4C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1.2 0 2.3-.2 3.2-.6" />
+        </svg>
+        <span>{{ wallpaperFocus ? '退出观图' : '沉浸观图' }}</span>
+      </button>
     </div>
 
     <ModuleTransition delay="0.16">
@@ -326,6 +345,7 @@ export default defineComponent({
       savedPostPaths: [],
       heroAutoplay: false,
       reducedMotion: false,
+      wallpaperFocus: false,
     });
 
     let heroAutoplayTimer = null;

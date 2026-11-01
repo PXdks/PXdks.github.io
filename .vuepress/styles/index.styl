@@ -2864,6 +2864,304 @@ header.navbar .nav-link.router-link-active {
   display: none;
 }
 
+/* Let the wallpaper lead: remove the oversized glass panel from the home hero. */
+.home-blog > .hero::before {
+  background:
+    linear-gradient(90deg, rgba(6, 16, 27, .32), rgba(6, 16, 27, .08) 54%, transparent 82%),
+    linear-gradient(180deg, rgba(6, 16, 27, .04), transparent 28%, rgba(6, 16, 27, .18));
+}
+
+.home-blog > .hero .hero-content {
+  width: min(100%, 1240px) !important;
+  max-width: 1240px !important;
+  padding: clamp(1.4rem, 4vh, 3rem) clamp(1.25rem, 3vw, 2.8rem) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.home-blog > .hero .hero-content::before {
+  display: none !important;
+}
+
+.home-blog > .hero .hero-content::after {
+  display: none !important;
+}
+
+.home-blog > .hero .hero-content h1 {
+  text-shadow: 0 3px 24px rgba(5, 17, 27, .4), 0 1px 3px rgba(5, 17, 27, .4);
+}
+
+.home-blog > .hero .hero-content .description {
+  color: #fff !important;
+  text-shadow: 0 2px 16px rgba(5, 17, 27, .72);
+}
+
+.home-blog > .hero .hero-content .hero-kicker {
+  border-color: rgba(255, 255, 255, .26);
+  background: rgba(9, 24, 34, .28);
+  box-shadow: 0 4px 18px rgba(5, 17, 27, .1);
+  backdrop-filter: blur(5px);
+}
+
+.home-blog > .hero .hero-stats {
+  display: none !important;
+}
+
+.home-blog > .hero .hero-actions {
+  margin-top: 1.45rem;
+}
+
+.home-blog > .hero .hero-action-primary {
+  border-color: rgba(210, 255, 227, .9);
+  background: rgba(24, 137, 91, .88);
+  box-shadow: 0 8px 24px rgba(5, 35, 27, .22);
+  color: #fff;
+  backdrop-filter: blur(8px);
+}
+
+.home-blog > .hero .hero-action-secondary {
+  border-color: rgba(255, 255, 255, .58);
+  background: rgba(13, 27, 37, .2);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .35);
+}
+
+/* Keep wallpaper controls compact so they do not divide the cover image. */
+.home-blog > .hero .hero-carousel {
+  right: auto !important;
+  bottom: clamp(1rem, 2.2vh, 1.6rem) !important;
+  left: 50% !important;
+  width: max-content;
+  max-width: 620px;
+  min-height: 0;
+  gap: .35rem;
+  padding: .42rem .58rem;
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 999px;
+  background: rgba(9, 23, 32, .28);
+  box-shadow: 0 5px 18px rgba(4, 15, 24, .12);
+  backdrop-filter: blur(7px) saturate(1.12);
+  -webkit-backdrop-filter: blur(7px) saturate(1.12);
+  transform: translateX(-50%);
+}
+
+.home-blog > .hero .hero-carousel-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .4rem;
+  min-width: 0;
+  padding: 0 .55rem 0 .2rem;
+  border-right: 1px solid rgba(255, 255, 255, .22);
+}
+
+.home-blog > .hero .hero-carousel-label {
+  font-size: .55rem;
+  letter-spacing: .09em;
+}
+
+.home-blog > .hero .hero-carousel-count {
+  font-size: .72rem;
+}
+
+.home-blog > .hero .hero-carousel-arrow,
+.home-blog > .hero .hero-carousel-autoplay {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .12);
+}
+
+.home-blog > .hero .hero-carousel-shuffle {
+  min-height: 34px;
+  padding: 0 .75rem;
+  border-radius: 999px;
+}
+
+.home-blog > .hero .hero-content h1 {
+  font-size: clamp(2.8rem, 6vw, 5.2rem);
+}
+
+.home-blog > .hero .description {
+  max-width: 560px;
+  font-size: clamp(.98rem, 1.35vw, 1.15rem);
+}
+
+.home-blog > .hero .wallpaper-focus-toggle {
+  position: absolute;
+  top: calc(var(--blog-nav-height) + .8rem);
+  right: clamp(.9rem, 2vw, 1.6rem);
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  min-height: 36px;
+  padding: 0 .8rem;
+  border: 1px solid rgba(255, 255, 255, .26);
+  border-radius: 999px;
+  background: rgba(9, 23, 32, .22);
+  color: #fff;
+  font: inherit;
+  font-size: .76rem;
+  font-weight: 650;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, .35);
+  cursor: pointer;
+  opacity: .7;
+  transition: opacity .2s ease, background .2s ease, transform .2s ease;
+  backdrop-filter: blur(7px);
+}
+
+.home-blog > .hero .wallpaper-focus-toggle:hover,
+.home-blog > .hero .wallpaper-focus-toggle:focus-visible {
+  background: rgba(9, 23, 32, .48);
+  opacity: 1;
+  transform: translateY(-1px);
+}
+
+.home-blog > .hero .wallpaper-focus-toggle svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.home-blog > .hero.wallpaper-focus .hero-content,
+.home-blog > .hero.wallpaper-focus .hero-carousel {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(8px);
+}
+
+.home-blog > .hero .hero-content,
+.home-blog > .hero .hero-carousel {
+  transition: opacity .32s ease, transform .32s ease, visibility .32s ease;
+}
+
+.home-blog > .hero.wallpaper-focus .wallpaper-focus-toggle {
+  opacity: .4;
+}
+
+.home-blog > .hero.wallpaper-focus .wallpaper-focus-toggle:hover,
+.home-blog > .hero.wallpaper-focus .wallpaper-focus-toggle:focus-visible {
+  opacity: 1;
+}
+
+@media (max-width: 760px) {
+  .home-blog > .hero .hero-content {
+    padding: 1rem .75rem !important;
+  }
+
+  .home-blog > .hero::before {
+    background: linear-gradient(90deg, rgba(6, 16, 27, .34), rgba(6, 16, 27, .12) 75%), linear-gradient(0deg, rgba(6, 16, 27, .16), transparent 45%);
+  }
+
+  .home-blog > .hero .hero-carousel {
+    right: auto !important;
+    bottom: .75rem !important;
+    left: 50% !important;
+    max-width: calc(100% - 7rem);
+    gap: .18rem;
+    padding: .3rem .38rem;
+    transform: translateX(-50%);
+  }
+
+  .home-blog > .hero .hero-carousel-label {
+    display: none;
+  }
+
+  .home-blog > .hero .hero-carousel-arrow,
+  .home-blog > .hero .hero-carousel-autoplay {
+    width: 30px;
+    height: 30px;
+  }
+
+  .home-blog > .hero .hero-carousel-shuffle {
+    min-height: 30px;
+    padding: 0 .55rem;
+  }
+
+  .home-blog > .hero .hero-content h1 {
+    font-size: clamp(2.55rem, 12vw, 4rem);
+  }
+
+  .home-blog > .hero .wallpaper-focus-toggle {
+    top: calc(var(--blog-nav-height) + .45rem);
+    right: .75rem;
+    min-height: 32px;
+    padding: 0 .65rem;
+  }
+}
+
+/* Match the fixed mini player to the site's glass controls. */
+.aplayer.aplayer-fixed {
+  z-index: 30 !important;
+}
+
+.aplayer.aplayer-fixed .aplayer-body {
+  overflow: hidden;
+  border: 1px solid rgba(236, 248, 241, .32);
+  border-radius: 17px;
+  background: rgba(12, 24, 34, .94) !important;
+  box-shadow: 0 8px 24px rgba(7, 20, 28, .2);
+  backdrop-filter: blur(12px) saturate(1.15);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+}
+
+.aplayer.aplayer-fixed .aplayer-pic {
+  overflow: hidden;
+  border-radius: 14px !important;
+}
+
+.aplayer.aplayer-fixed .aplayer-miniswitcher {
+  border-radius: 0 14px 14px 0;
+  background: rgba(14, 29, 37, .74);
+  color: rgba(246, 252, 248, .9);
+}
+
+.aplayer.aplayer-fixed .aplayer-miniswitcher .aplayer-icon {
+  fill: currentColor;
+}
+
+.aplayer.aplayer-fixed .aplayer-info {
+  color: #fff !important;
+}
+
+.aplayer.aplayer-fixed .aplayer-info .aplayer-music .aplayer-title,
+.aplayer.aplayer-fixed .aplayer-info .aplayer-music .aplayer-author {
+  color: #fff !important;
+  opacity: 1 !important;
+}
+
+.aplayer.aplayer-fixed .aplayer-info .aplayer-music .aplayer-title {
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, .35);
+}
+
+@media (max-width: 760px) {
+  .aplayer.aplayer-fixed .aplayer-body {
+    border-radius: 13px;
+  }
+
+  .aplayer.aplayer-fixed .aplayer-pic {
+    border-radius: 11px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-blog > .hero .wallpaper-focus-toggle,
+  .home-blog > .hero .hero-content,
+  .home-blog > .hero .hero-carousel {
+    transition: none !important;
+  }
+}
+
 .abstract-wrapper:not(.compact-list) .abstract-item .save-post:hover,
 .abstract-wrapper:not(.compact-list) .abstract-item .save-post[aria-pressed="true"] {
   border-color: rgba(207, 164, 74, .3);
@@ -3545,5 +3843,292 @@ body.home-cover-page:not(.home-nav-scrolled) header.navbar .nav-links .nav-item 
 
   .abstract-item:hover {
     transform: none;
+  }
+}
+
+/* ===== 路由切换进度条（覆盖 nprogress 默认的纯色细线）===== */
+
+body #nprogress .bar {
+  height: 3px;
+  background: linear-gradient(90deg, rgba(32, 127, 76, 0), #207f4c 58%, #6defb9);
+  box-shadow: 0 0 14px rgba(53, 211, 154, .45);
+}
+
+body #nprogress .peg {
+  width: 8px;
+  height: 100%;
+  opacity: 1;
+  border-radius: 3px;
+  background: #c8f7e2;
+  /* 默认带 3deg 倾斜，在 3px 细条上会露出锯齿 */
+  transform: none;
+  box-shadow: 0 0 16px rgba(109, 239, 185, .85), 0 0 7px rgba(109, 239, 185, .6);
+  animation: nprogress-breathe 1.3s ease-in-out infinite;
+}
+
+@keyframes nprogress-breathe {
+  0%, 100% { opacity: .6; }
+  50% { opacity: 1; }
+}
+
+/* ===== 回到顶部按钮：与站点的玻璃质感统一 ===== */
+
+#app .back-to-ceiling {
+  /* 圆角来自插件的内联样式，只能靠 !important 覆盖 */
+  border-radius: 50% !important;
+  background-color: var(--blog-glass);
+  border: 1px solid var(--blog-border);
+  box-shadow: 0 8px 22px -10px rgba(23, 45, 33, .38);
+  backdrop-filter: blur(12px) saturate(1.1);
+  transition: transform .28s cubic-bezier(.22, 1, .36, 1), box-shadow .28s ease, border-color .28s ease;
+}
+
+#app .back-to-ceiling:hover {
+  transform: translateY(-3px);
+  border-color: var(--blog-accent-line);
+  box-shadow: 0 14px 30px -12px rgba(23, 45, 33, .45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body #nprogress .peg {
+    animation: none;
+  }
+
+  #app .back-to-ceiling,
+  #app .back-to-ceiling:hover {
+    transform: none;
+    transition: none;
+  }
+}
+
+/* ==========================================================================
+   界面精修 R2：文章页头部节奏 + 首页视觉轴线 + 悬浮件避让
+   ========================================================================== */
+
+/* ---- 1. 文章页：标题独占整行，操作带横向铺开 ---- */
+.page .page-heading-row {
+  align-items: flex-end !important;
+  justify-content: space-between;
+  gap: clamp(1rem, 2.4vw, 2rem) !important;
+}
+
+.page .page-title .page-heading-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.page .page-title .page-heading-copy .title {
+  margin-bottom: .55rem;
+  font-size: clamp(1.85rem, 3.1vw, 2.72rem);
+  letter-spacing: -.028em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.page .page-title .reading-buddy {
+  flex: 0 0 auto;
+  margin-bottom: .1rem;
+}
+
+.page .page-title .reading-experience {
+  flex-direction: row !important;
+  align-items: center;
+  gap: clamp(.7rem, 1.8vw, 1.35rem);
+  width: 100% !important;
+  max-width: 100%;
+  margin-top: .9rem;
+  padding: .55rem .8rem;
+  border-radius: 16px !important;
+}
+
+.page .page-title .reading-experience .reading-overview {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: .65rem;
+}
+
+.page .page-title .reading-experience .reading-mascot {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+}
+
+.page .page-title .reading-experience .reading-mascot svg {
+  width: 30px;
+  height: 30px;
+}
+
+.page .page-title .reading-experience .reading-actions {
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .3rem;
+}
+
+.page .page-title .reading-experience .reading-track {
+  height: 5px;
+}
+
+/* 桌面端隐藏重复的悬浮进度条，给看板娘和回到顶部让出右下角 */
+@media (min-width: 1150px) {
+  body .reading-floating-dock {
+    display: none !important;
+  }
+}
+
+/* ---- 2. 首页首屏：统一左对齐的视觉轴线 ---- */
+.home-blog > .hero .hero-content .description {
+  margin: 1.1rem auto 0 0 !important;
+  font-size: clamp(.95rem, 1.15vw, 1.08rem) !important;
+  line-height: 1.85;
+  letter-spacing: .01em;
+}
+
+.home-blog > .hero .hero-actions {
+  justify-content: flex-start !important;
+  margin-top: 1.5rem !important;
+}
+
+/* ---- 3. 列表卡片：摘要对比度与标题层级 ---- */
+.abstract-wrapper:not(.compact-list) .abstract-item > .abstract {
+  color: #5a675f !important;
+  font-size: .94rem;
+  line-height: 1.85;
+}
+
+:root.dark .abstract-wrapper:not(.compact-list) .abstract-item > .abstract {
+  color: rgba(228, 240, 233, .76) !important;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .title a {
+  font-size: 1.42rem;
+  letter-spacing: -.012em;
+}
+
+/* ---- 4. 收藏入口跟随分类按钮排布，不再孤零零甩到右端 ---- */
+.category-filters .favorite-filter {
+  margin-left: 0;
+  padding-left: .7rem;
+  border-color: var(--blog-border);
+  color: var(--text-color);
+  opacity: .92;
+}
+
+.category-filters .favorite-filter.active {
+  border-color: transparent;
+  color: #fff;
+}
+
+.category-filters .favorite-filter::before {
+  margin-right: .1rem;
+  color: var(--blog-accent-mid);
+  content: '★';
+  font-size: .8rem;
+}
+
+.category-filters .favorite-filter.active::before {
+  color: rgba(255, 255, 255, .85);
+}
+
+/* ---- 5. 窄屏回退 ---- */
+@media (max-width: 1150px) {
+  .page .page-title .reading-experience {
+    flex-direction: column !important;
+    align-items: stretch;
+    width: 100% !important;
+  }
+
+  .page .page-title .reading-experience .reading-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 600px) {
+  .page .page-title .page-heading-copy .title {
+    font-size: clamp(1.6rem, 7.4vw, 2.1rem);
+  }
+
+  .page .page-heading-row {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+
+  .page .page-title .reading-buddy {
+    align-self: flex-end;
+  }
+}
+
+/* ==========================================================================
+   界面精修 R3：首屏主标题实心化 + 文章卡片去噪
+   ========================================================================== */
+
+/* 渐变文字在部分浏览器/合成层里会退化成灰银色，主标题改用实心近白 + 柔和投影 */
+.home-blog > .hero .hero-content h1 {
+  background: none !important;
+  -webkit-background-clip: border-box !important;
+  background-clip: border-box !important;
+  -webkit-text-fill-color: #f6fffa !important;
+  color: #f6fffa !important;
+  filter: none !important;
+  text-shadow: 0 2px 22px rgba(4, 18, 20, .5), 0 1px 2px rgba(4, 18, 20, .3);
+}
+
+/* 卡片装饰收成一条顶部细渐变线，替掉右上角悬空色块 */
+.abstract-item::before {
+  top: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  width: 100% !important;
+  height: 2px !important;
+  border-radius: 18px 18px 0 0 !important;
+  opacity: .62;
+  transition: opacity .3s ease;
+}
+
+.abstract-item:hover::before {
+  opacity: 1;
+}
+
+/* 去掉与编号徽标重叠的图钉折角 */
+.abstract-item .iconfont.reco-sticky {
+  display: none !important;
+}
+
+/* ==========================================================================
+   界面精修 R4：文章卡片的空转行与信息密度
+   ========================================================================== */
+
+@media (min-width: 1181px) {
+  .abstract-wrapper:not(.compact-list) .abstract-item,
+  .abstract-wrapper:not(.compact-list) .abstract-item:first-child {
+    min-height: 0 !important;
+  }
+
+  /* 收藏按钮抽出栅格流，按钮贴右下，卡片少掉一整行空白 */
+  .abstract-wrapper:not(.compact-list) .abstract-item .save-post {
+    position: absolute !important;
+    top: auto !important;
+    bottom: 1.05rem !important;
+    right: 1.15rem !important;
+    z-index: 2;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+    padding-right: 5.4rem;
+  }
+}
+
+/* ---- 6. 小屏清理：看板娘与气泡在小屏上会压住正文 ---- */
+@media (max-width: 900px) {
+  .live2d-widget-container,
+  #live2d-widget {
+    display: none !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .reading-buddy .buddy-note {
+    display: none !important;
   }
 }
