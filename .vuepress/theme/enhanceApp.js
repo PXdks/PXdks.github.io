@@ -2,6 +2,7 @@
 import postMixin from '@theme/mixins/posts'
 import localMixin from '@theme/mixins/locales'
 import { interceptRouterError, fixRouterError404 } from '@theme/helpers/other'
+import { setupCodeCopy } from '@theme/helpers/codeCopy'
 import { install } from 'vue-demi'
 
 export default ({
@@ -20,4 +21,8 @@ export default ({
 
   interceptRouterError(router)
   fixRouterError404(router)
+
+  if (!isServer) {
+    setupCodeCopy(router)
+  }
 }

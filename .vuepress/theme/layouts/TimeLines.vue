@@ -9,11 +9,20 @@
         v-for="(item, index) in $recoPostsForTimeline"
         :key="index">
         <li v-show="recoShowModule">
-          <h3 class="year">{{item.year}}</h3>
+          <h3 class="year">
+            {{item.year}}
+            <span class="year-count">{{item.data.length}} 篇</span>
+          </h3>
           <ul class="year-wrapper">
             <li v-for="(subItem, subIndex) in item.data" :key="subIndex">
-              <span class="date">{{dateFormat(subItem.frontmatter.date)}}</span>
-              <span class="title" @click="go(subItem.path)">{{subItem.title}}</span>
+              <router-link class="tl-link" :to="subItem.path">
+                <span class="date">{{dateFormat(subItem.frontmatter.date)}}</span>
+                <span class="title">{{subItem.title}}</span>
+                <span class="tl-tags" aria-hidden="true">
+                  <span v-for="tag in categoriesOf(subItem)" :key="tag">{{tag}}</span>
+                </span>
+                <span class="tl-arrow" aria-hidden="true">→</span>
+              </router-link>
             </li>
           </ul>
         </li>
@@ -52,7 +61,14 @@ export default defineComponent({
       return `${mon}-${day}`
     }
 
-    return { go, dateFormat }
+    const categoriesOf = (page) => {
+      const categories = page.frontmatter.categories || []
+      return (Array.isArray(categories) ? categories : [categories])
+        .filter(Boolean)
+        .slice(0, 2)
+    }
+
+    return { go, dateFormat, categoriesOf }
   }
 })
 </script>

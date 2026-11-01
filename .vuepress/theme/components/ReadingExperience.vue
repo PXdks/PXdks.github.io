@@ -47,6 +47,16 @@
         <button type="button" aria-label="放大正文字号" title="放大字号" @click="adjustFontSize(1)">A+</button>
       </div>
       <button
+        v-if="hasToc"
+        class="reading-tool-button reading-toc-toggle"
+        type="button"
+        :aria-expanded="tocOpen ? 'true' : 'false'"
+        title="展开文章目录"
+        @click="toggleToc"
+      >
+        <span aria-hidden="true">≡</span>目录
+      </button>
+      <button
         class="reading-tool-button reading-focus-button"
         type="button"
         :aria-pressed="focusMode ? 'true' : 'false'"
@@ -57,6 +67,20 @@
       </button>
       <button class="reading-tool-button reading-top" type="button" aria-label="回到文章顶部" title="回到顶部" @click="scrollToTop">↑</button>
     </div>
+    <transition name="toc-fade">
+      <nav v-if="tocOpen" class="reading-toc-panel" aria-label="本文目录">
+        <p class="reading-toc-title">本文目录</p>
+        <ul class="reading-toc-list">
+          <li
+            v-for="item in toc"
+            :key="item.slug"
+            :class="['toc-level-' + item.level, { active: activeSlug === item.slug }]"
+          >
+            <a :href="'#' + item.slug" @click.prevent="jumpTo(item.slug)">{{ item.title }}</a>
+          </li>
+        </ul>
+      </nav>
+    </transition>
   </div>
 </template>
 
@@ -66,7 +90,12 @@ import { defineComponent } from 'vue-demi'
 export default defineComponent({
   name: 'ReadingExperience',
   data () {
-    return { progress: 0, minutes: 1, fontSize: 16, copied: false, isSaved: false, focusMode: false, copyTimer: null }
+    return { progress: 0, minutes: 1, fontSize: 16, copied: false, isSaved: false, focusMode: false, copyTimer: null, toc: [], tocOpen: false, activeSlug: '' }
+  },
+  computed: {
+    hasToc () {
+      return this.toc.length > 0
+    }
   },
   mounted () {
     this.mountViewportProgress()
@@ -76,6 +105,7 @@ export default defineComponent({
     this.syncBookmarkState()
     this.measureArticle()
     this.updateProgress()
+    this.buildToc()
     window.addEventListener('scroll', this.updateProgress, { passive: true })
     window.addEventListener('resize', this.handleResize, { passive: true })
     this.$nextTick(() => {
@@ -100,11 +130,13 @@ export default defineComponent({
   },
   watch: {
     $route () {
+      this.tocOpen = false
       this.$nextTick(() => {
         this.applyFontSize()
         this.syncBookmarkState()
         this.measureArticle()
         this.updateProgress()
+        this.buildToc()
       })
     }
   },
@@ -222,6 +254,49 @@ export default defineComponent({
         this.readingDockFill.style.width = `${this.progress}%`
         this.syncFocusModeControls()
       }
+      this.updateActiveToc()
+    },
+    buildToc () {
+      const article = this.getArticle()
+      if (!article) {
+        this.toc = []
+        return
+      }
+      const nodes = article.querySelectorAll('h2, h3, h4, h5, h6')
+      this.toc = Array.from(nodes)
+        .filter((node) => node.id)
+        .map((node) => ({
+          level: Number(node.tagName.slice(1)),
+          slug: node.id,
+          title: (node.textContent || '').replace(/^#\s*/, '').trim()
+        }))
+        .filter((item) => item.title)
+      this.updateActiveToc()
+    },
+    updateActiveToc () {
+      if (!this.toc.length) return
+      const line = (parseInt(getComputedStyle(document.documentElement).getPropertyValue('--blog-nav-height'), 10) || 72) + 32
+      let current = this.toc[0].slug
+      for (const item of this.toc) {
+        const node = document.getElementById(item.slug)
+        if (node && node.getBoundingClientRect().top <= line) {
+          current = item.slug
+        }
+      }
+      this.activeSlug = current
+    },
+    toggleToc () {
+      if (!this.toc.length) this.buildToc()
+      this.tocOpen = !this.tocOpen
+    },
+    jumpTo (slug) {
+      const node = document.getElementById(slug)
+      this.tocOpen = false
+      if (!node) return
+      const navHeight = parseInt(getComputedStyle(document.documentElement).getPropertyValue('--blog-nav-height'), 10) || 72
+      const top = node.getBoundingClientRect().top + window.pageYOffset - navHeight - 24
+      window.scrollTo({ top: Math.max(top, 0), behavior: 'smooth' })
+      this.activeSlug = slug
     },
     handleResize () {
       this.measureArticle()
