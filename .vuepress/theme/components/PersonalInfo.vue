@@ -1,11 +1,14 @@
 <template>
   <div class="personal-info-wrapper">
-    <img
-      class="personal-img"
-      v-if="$themeConfig.authorAvatar"
-      :src="$withBase($themeConfig.authorAvatar)"
-      alt="author-avatar"
-    />
+    <div v-if="$themeConfig.authorAvatar" class="avatar-stage">
+      <span class="avatar-sparkle" aria-hidden="true">✦</span>
+      <img
+        class="personal-img"
+        :src="$withBase($themeConfig.authorAvatar)"
+        :alt="`${$themeConfig.author || '博主'}的头像`"
+      />
+      <span class="avatar-status" aria-label="持续更新中"><i></i> 灵感补给中</span>
+    </div>
     <h3 class="name" v-if="$themeConfig.author">
       {{ $themeConfig.author }}
     </h3>

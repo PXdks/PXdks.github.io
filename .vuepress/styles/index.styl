@@ -4759,3 +4759,473 @@ body #nprogress .peg {
     display: none !important;
   }
 }
+
+/* 首页文章探索：更清晰的层级、更大的触控面积和明确的键盘反馈。 */
+.home-blog .post-explorer {
+  padding: clamp(1.05rem, 2.2vw, 1.7rem);
+  border: 1px solid rgba(114, 157, 133, .18);
+  border-radius: 23px;
+  background: linear-gradient(145deg, rgba(255, 255, 255, .95), rgba(244, 250, 246, .9));
+  box-shadow: 0 16px 42px rgba(31, 59, 43, .07);
+}
+
+:root.dark .home-blog .post-explorer {
+  border-color: rgba(179, 213, 192, .14);
+  background: linear-gradient(145deg, rgba(28, 39, 35, .95), rgba(24, 31, 39, .93));
+  box-shadow: 0 16px 42px rgba(0, 0, 0, .2);
+}
+
+.home-blog .explorer-heading {
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 1.1rem;
+}
+
+.home-blog .explorer-eyebrow {
+  display: inline-block;
+  margin-bottom: .35rem;
+  color: var(--blog-accent, #238455);
+  font-size: .69rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+}
+
+.home-blog .explorer-heading h2 {
+  margin: 0;
+  color: var(--blog-ink, #18362b);
+  font-size: clamp(1.35rem, 2vw, 1.8rem);
+  font-weight: 780;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+
+.home-blog .explorer-actions {
+  gap: .5rem;
+}
+
+.home-blog .result-count {
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 .75rem;
+  border-radius: 999px;
+  background: rgba(37, 132, 84, .08);
+  color: var(--blog-muted, #64766b);
+  font-size: .82rem;
+  white-space: nowrap;
+}
+
+.home-blog .post-search {
+  min-height: 54px;
+  border: 1px solid rgba(111, 151, 126, .2);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .82);
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+
+:root.dark .home-blog .post-search {
+  border-color: rgba(182, 212, 193, .18);
+  background: rgba(12, 20, 17, .4);
+}
+
+.home-blog .post-search:focus-within {
+  border-color: rgba(39, 144, 91, .62);
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(39, 144, 91, .11);
+}
+
+.home-blog .post-search input {
+  min-width: 0;
+  font-size: .98rem;
+}
+
+.home-blog .category-filters {
+  gap: .55rem;
+  margin-top: .85rem;
+}
+
+.home-blog .category-filters button,
+.home-blog .post-density,
+.home-blog .shuffle-post {
+  min-height: 42px;
+  padding: 0 .9rem;
+  border-radius: 999px;
+  font-weight: 680;
+  transition: color .18s ease, background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+.home-blog .category-filters button:focus-visible,
+.home-blog .post-density:focus-visible,
+.home-blog .shuffle-post:focus-visible,
+.home-blog .post-search .clear-search:focus-visible,
+.home-blog .hero-action:focus-visible,
+.home-blog .hero-carousel button:focus-visible,
+.home-blog .wallpaper-focus-toggle:focus-visible {
+  outline: 3px solid rgba(48, 157, 104, .55);
+  outline-offset: 3px;
+}
+
+.home-blog .category-filters button:hover:not(.active),
+.home-blog .post-density:hover,
+.home-blog .shuffle-post:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 16px rgba(33, 94, 60, .1);
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item,
+.abstract-wrapper:not(.compact-list) .abstract-item:first-child {
+  min-height: 0;
+  padding: clamp(1.05rem, 2vw, 1.5rem);
+  border-radius: 21px;
+  box-shadow: 0 10px 28px rgba(30, 54, 41, .075);
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item:hover,
+.abstract-wrapper:not(.compact-list) .abstract-item:first-child:hover {
+  box-shadow: 0 18px 38px rgba(30, 75, 49, .13);
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .abstract {
+  max-width: 70ch;
+  line-height: 1.78;
+}
+
+@media (max-width: 760px) {
+  .home-blog .post-explorer {
+    padding: 1rem;
+    border-radius: 19px;
+  }
+
+  .home-blog .explorer-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: .8rem;
+  }
+
+  .home-blog .explorer-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .home-blog .result-count {
+    min-height: 38px;
+    margin-right: auto;
+  }
+
+  .home-blog .category-filters {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-right: -1rem;
+    padding: .1rem 1rem .5rem 0;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .home-blog .category-filters button {
+    flex: 0 0 auto;
+    min-height: 42px;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item,
+  .abstract-wrapper:not(.compact-list) .abstract-item:first-child {
+    padding: 1rem;
+    border-radius: 17px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-blog .post-search,
+  .home-blog .category-filters button,
+  .home-blog .post-density,
+  .home-blog .shuffle-post {
+    transition: none;
+  }
+
+  .home-blog .category-filters button:hover:not(.active),
+  .home-blog .post-density:hover,
+  .home-blog .shuffle-post:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+.home-blog .clear-all-filters {
+  min-height: 40px;
+  padding: 0 .7rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(37, 132, 84, .08);
+  color: #26794f;
+  font-size: .82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+
+.home-blog .clear-all-filters:hover {
+  background: rgba(37, 132, 84, .15);
+  color: #185f3b;
+}
+
+.home-blog .clear-all-filters:focus-visible,
+.abstract-wrapper:not(.compact-list) .abstract-item .save-post:focus-visible {
+  outline: 3px solid rgba(48, 157, 104, .55);
+  outline-offset: 3px;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item .save-post {
+  min-height: 42px;
+  padding: 0 .85rem;
+}
+
+@media (max-width: 760px) {
+  .abstract-wrapper:not(.compact-list) .abstract-item .save-post {
+    width: 40px;
+    height: 40px;
+    min-height: 40px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-blog .clear-all-filters {
+    transition: none;
+  }
+}
+
+/* 侧栏分类收成单层整行入口，头像加入轻松的灵感状态装饰。 */
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item {
+  margin: 0 0 .65rem !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 15px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .65rem .85rem;
+  border: 1px solid rgba(111, 151, 126, .18) !important;
+  border-radius: 15px !important;
+  background: rgba(255, 255, 255, .76) !important;
+  box-shadow: 0 5px 14px rgba(30, 54, 41, .035);
+  text-decoration: none;
+  transition: background .18s ease, border-color .18s ease, box-shadow .18s ease, transform .18s ease;
+}
+
+:root.dark .home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+  border-color: rgba(182, 212, 193, .16) !important;
+  background: rgba(17, 28, 22, .52) !important;
+}
+
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a:hover,
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a:focus-visible {
+  border-color: rgba(49, 144, 96, .4) !important;
+  background: rgba(237, 249, 241, .98) !important;
+  box-shadow: 0 10px 22px rgba(39, 111, 71, .1);
+  transform: translateY(-2px);
+}
+
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a:focus-visible {
+  outline: 3px solid rgba(48, 157, 104, .42);
+  outline-offset: 2px;
+}
+
+.home-blog-wrapper .info-wrapper .category-item .category-name {
+  font-size: .96rem;
+  font-weight: 720;
+  letter-spacing: -.015em;
+}
+
+.home-blog-wrapper .info-wrapper .category-item .post-num {
+  width: 2rem;
+  height: 2rem;
+  flex: 0 0 2rem;
+  border-radius: 9px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3);
+  font-size: .8rem;
+}
+
+.home-blog .personal-info-wrapper .avatar-stage {
+  position: relative;
+  display: grid;
+  width: 8rem;
+  height: 8rem;
+  place-items: center;
+  margin: .2rem auto .65rem;
+}
+
+.home-blog .personal-info-wrapper .avatar-stage::before,
+.home-blog .personal-info-wrapper .avatar-stage::after {
+  position: absolute;
+  border: 1px solid rgba(54, 150, 105, .25);
+  border-radius: 50%;
+  content: '';
+  pointer-events: none;
+}
+
+.home-blog .personal-info-wrapper .avatar-stage::before {
+  inset: .08rem;
+  border-style: dashed;
+  animation: avatar-orbit 24s linear infinite;
+}
+
+.home-blog .personal-info-wrapper .avatar-stage::after {
+  inset: .42rem;
+  border-color: rgba(199, 157, 83, .24);
+}
+
+.home-blog .personal-info-wrapper .personal-img {
+  position: relative;
+  z-index: 1;
+  width: 6rem;
+  height: 6rem;
+  margin: 0;
+  object-fit: cover;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease;
+}
+
+.home-blog .personal-info-wrapper .avatar-stage:hover .personal-img {
+  transform: rotate(-5deg) scale(1.07);
+  box-shadow: 0 0 0 5px var(--blog-surface), 0 0 0 8px rgba(54, 150, 105, .4), 0 18px 32px rgba(21, 51, 38, .2);
+}
+
+.home-blog .personal-info-wrapper .avatar-sparkle {
+  position: absolute;
+  z-index: 2;
+  top: .1rem;
+  right: .25rem;
+  display: grid;
+  width: 1.65rem;
+  height: 1.65rem;
+  place-items: center;
+  border: 1px solid rgba(207, 164, 74, .28);
+  border-radius: 50%;
+  background: linear-gradient(145deg, #fff8dc, #f5d98e);
+  color: #9b7429;
+  box-shadow: 0 5px 12px rgba(103, 77, 30, .13);
+  font-size: .9rem;
+}
+
+.home-blog .personal-info-wrapper .avatar-status {
+  position: absolute;
+  z-index: 3;
+  right: 50%;
+  bottom: -.1rem;
+  display: inline-flex;
+  min-height: 1.6rem;
+  align-items: center;
+  gap: .35rem;
+  padding: 0 .6rem;
+  border: 1px solid rgba(102, 158, 124, .22);
+  border-radius: 999px;
+  background: var(--blog-surface, #fff);
+  color: var(--blog-ink, #214232);
+  box-shadow: 0 5px 14px rgba(26, 65, 42, .1);
+  font-size: .68rem;
+  font-weight: 720;
+  white-space: nowrap;
+  transform: translateX(50%);
+}
+
+.home-blog .personal-info-wrapper .avatar-status i {
+  width: .42rem;
+  height: .42rem;
+  border-radius: 50%;
+  background: #54bd83;
+  box-shadow: 0 0 0 3px rgba(84, 189, 131, .14);
+}
+
+.home-blog .personal-info-wrapper > .name {
+  margin: .85rem 0 1.1rem;
+  font-size: 1.12rem;
+  font-weight: 760;
+  letter-spacing: .015em;
+}
+
+@keyframes avatar-orbit {
+  to { transform: rotate(360deg); }
+}
+
+@media (max-width: 760px) {
+  .home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+    min-height: 54px;
+    padding: .55rem .75rem;
+  }
+
+  .home-blog .personal-info-wrapper .avatar-stage {
+    width: 7.5rem;
+    height: 7.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-blog .personal-info-wrapper .avatar-stage::before {
+    animation: none;
+  }
+
+  .home-blog .personal-info-wrapper .personal-img,
+  .home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+    transition: none;
+  }
+}
+
+/* 分类侧栏紧凑比例：降低单行高度，保留清晰的点击区域。 */
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item {
+  margin-bottom: .45rem !important;
+}
+
+.home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+  box-sizing: border-box;
+  height: 52px !important;
+  min-height: 52px !important;
+  padding: 0 .75rem !important;
+}
+
+.home-blog-wrapper .info-wrapper .category-item .category-name {
+  font-size: .9rem;
+}
+
+.home-blog-wrapper .info-wrapper .category-item .post-num {
+  width: 1.8rem;
+  height: 1.8rem;
+  flex-basis: 1.8rem;
+  border-radius: 8px;
+  font-size: .75rem;
+}
+
+@media (max-width: 760px) {
+  .home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
+    height: 48px !important;
+    min-height: 48px !important;
+  }
+}
+
+// ===== R6 站点标识 =====
+// 默认 .navbar .logo 是 2.6rem × 2.45rem 的非正方形，配 border-radius 75%
+// 会被浏览器等比压回 50%，实际渲染尺寸随视口变化不稳定。
+// 这里统一成正圆，并让标识与站名之间的间距更紧凑一点。
+.navbar .logo {
+  width: 2.45rem !important;
+  height: 2.45rem !important;
+  margin-right: .6rem !important;
+  border-radius: 50% !important;
+  transition: transform .35s cubic-bezier(.2, .8, .2, 1);
+}
+
+.navbar .logo:hover {
+  transform: rotate(-8deg) scale(1.06);
+}
+
+@media (max-width: 719px) {
+  .navbar .logo {
+    width: 2.1rem !important;
+    height: 2.1rem !important;
+    margin-right: .45rem !important;
+  }
+}

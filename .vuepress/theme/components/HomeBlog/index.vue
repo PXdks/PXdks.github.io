@@ -162,7 +162,13 @@
                 <h2>想看点什么？</h2>
               </div>
               <div class="explorer-actions">
-                <span class="result-count">找到 <strong>{{ filteredPosts.length }}</strong> 篇</span>
+                <span class="result-count" aria-live="polite">找到 <strong>{{ filteredPosts.length }}</strong> 篇</span>
+                <button
+                  v-if="postQuery || selectedCategory || savedOnly"
+                  class="clear-all-filters"
+                  type="button"
+                  @click="resetPostFilters"
+                >清除筛选</button>
                 <button
                   class="post-density"
                   type="button"
@@ -206,6 +212,7 @@
               <button
                 type="button"
                 :class="{ active: selectedCategory === '' }"
+                :aria-pressed="selectedCategory === '' ? 'true' : 'false'"
                 @click="selectedCategory = ''"
               >全部文章</button>
               <button
@@ -213,6 +220,7 @@
                 :key="category.name"
                 type="button"
                 :class="{ active: selectedCategory === category.name }"
+                :aria-pressed="selectedCategory === category.name ? 'true' : 'false'"
                 @click="selectedCategory = category.name"
               >{{ category.name }}</button>
               <button
@@ -629,8 +637,13 @@ export default defineComponent({
           event.preventDefault();
           search.focus();
         }
-      } else if (event.key === "Escape" && state.postQuery) {
+      } else if (
+        event.key === "Escape" &&
+        (state.postQuery || state.selectedCategory || state.savedOnly)
+      ) {
         state.postQuery = "";
+        state.selectedCategory = "";
+        state.savedOnly = false;
       }
     };
 

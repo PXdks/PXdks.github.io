@@ -12,7 +12,7 @@ module.exports = {
             "link",
             {
                 rel: "icon",
-                href: "https://framerusercontent.com/images/wW8uvLQOOIgH0t3o3EvBKUnuM.png",
+                href: "/favicon.png",
             },
         ],
         [
@@ -134,7 +134,7 @@ module.exports = {
                 link: "https://zyj_yida.gitee.io/",
             },
         ],
-        logo: "/logo.png",
+        logo: "/logo-mark.svg",
         search: true,
         searchMaxSuggestions: 10,
         lastUpdated: "Last Updated",
@@ -142,7 +142,7 @@ module.exports = {
         sidebarDepth: 1,
         displayAllHeaders: false,
         author: "Farewell",
-        authorAvatar: "/avatar.jpg",
+        authorAvatar: "/avatar-nightfall.webp",
         record: "无",
         startYear: "2022",
     },
