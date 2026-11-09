@@ -142,7 +142,7 @@ module.exports = {
         sidebarDepth: 1,
         displayAllHeaders: false,
         author: "Farewell",
-        authorAvatar: "/avatar-nightfall.webp",
+        authorAvatar: "/avatar.jpg",
         record: "无",
         startYear: "2022",
     },
