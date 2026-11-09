@@ -5051,7 +5051,7 @@ body #nprogress .peg {
   font-size: .8rem;
 }
 
-.home-blog .personal-info-wrapper .avatar-stage {
+.personal-info-wrapper .avatar-stage {
   position: relative;
   display: grid;
   width: 8rem;
@@ -5060,8 +5060,8 @@ body #nprogress .peg {
   margin: .2rem auto .65rem;
 }
 
-.home-blog .personal-info-wrapper .avatar-stage::before,
-.home-blog .personal-info-wrapper .avatar-stage::after {
+.personal-info-wrapper .avatar-stage::before,
+.personal-info-wrapper .avatar-stage::after {
   position: absolute;
   border: 1px solid rgba(54, 150, 105, .25);
   border-radius: 50%;
@@ -5069,33 +5069,33 @@ body #nprogress .peg {
   pointer-events: none;
 }
 
-.home-blog .personal-info-wrapper .avatar-stage::before {
+.personal-info-wrapper .avatar-stage::before {
   inset: .08rem;
   border-style: dashed;
   animation: avatar-orbit 24s linear infinite;
 }
 
-.home-blog .personal-info-wrapper .avatar-stage::after {
+.personal-info-wrapper .avatar-stage::after {
   inset: .42rem;
   border-color: rgba(199, 157, 83, .24);
 }
 
-.home-blog .personal-info-wrapper .personal-img {
+.personal-info-wrapper .personal-img {
   position: relative;
   z-index: 1;
   width: 6rem;
   height: 6rem;
-  margin: 0;
+  margin: 0 !important;
   object-fit: cover;
   transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .35s ease;
 }
 
-.home-blog .personal-info-wrapper .avatar-stage:hover .personal-img {
+.personal-info-wrapper .avatar-stage:hover .personal-img {
   transform: rotate(-5deg) scale(1.07);
   box-shadow: 0 0 0 5px var(--blog-surface), 0 0 0 8px rgba(54, 150, 105, .4), 0 18px 32px rgba(21, 51, 38, .2);
 }
 
-.home-blog .personal-info-wrapper .avatar-sparkle {
+.personal-info-wrapper .avatar-sparkle {
   position: absolute;
   z-index: 2;
   top: .1rem;
@@ -5112,7 +5112,7 @@ body #nprogress .peg {
   font-size: .9rem;
 }
 
-.home-blog .personal-info-wrapper .avatar-status {
+.personal-info-wrapper .avatar-status {
   position: absolute;
   z-index: 3;
   right: 50%;
@@ -5133,7 +5133,7 @@ body #nprogress .peg {
   transform: translateX(50%);
 }
 
-.home-blog .personal-info-wrapper .avatar-status i {
+.personal-info-wrapper .avatar-status i {
   width: .42rem;
   height: .42rem;
   border-radius: 50%;
@@ -5141,7 +5141,7 @@ body #nprogress .peg {
   box-shadow: 0 0 0 3px rgba(84, 189, 131, .14);
 }
 
-.home-blog .personal-info-wrapper > .name {
+.personal-info-wrapper > .name {
   margin: .85rem 0 1.1rem;
   font-size: 1.12rem;
   font-weight: 760;
@@ -5158,18 +5158,18 @@ body #nprogress .peg {
     padding: .55rem .75rem;
   }
 
-  .home-blog .personal-info-wrapper .avatar-stage {
+  .personal-info-wrapper .avatar-stage {
     width: 7.5rem;
     height: 7.5rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .home-blog .personal-info-wrapper .avatar-stage::before {
+  .personal-info-wrapper .avatar-stage::before {
     animation: none;
   }
 
-  .home-blog .personal-info-wrapper .personal-img,
+  .personal-info-wrapper .personal-img,
   .home-blog-wrapper .info-wrapper .category-wrapper > .category-item > a {
     transition: none;
   }
@@ -5228,4 +5228,137 @@ body #nprogress .peg {
     height: 2.1rem !important;
     margin-right: .45rem !important;
   }
+}
+
+// ===== R7 灵感补给中 · 头像状态微交互 =====
+// 原来是一枚静态胶囊，现在改成可点击的「补给」按钮：
+// 点击 -> 头像泛光波 + 绿点转金 + 文案随机切换，2.4s 后自动复原。
+.personal-info-wrapper .avatar-status {
+  justify-content: center;
+  min-width: 6.5rem;
+  appearance: none;
+  -webkit-appearance: none;
+  font-family: inherit;
+  line-height: 1;
+  text-align: center;
+  cursor: pointer;
+  background-image: linear-gradient(100deg, transparent 34%, rgba(84, 189, 131, .11) 50%, transparent 66%);
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  background-position: -120% 0;
+  animation: status-shimmer 5.2s ease-in-out infinite;
+  transition: transform .25s cubic-bezier(.2, .8, .2, 1), box-shadow .25s ease, border-color .25s ease;
+}
+
+.personal-info-wrapper .avatar-status:hover,
+.personal-info-wrapper .avatar-status:focus-visible {
+  transform: translateX(50%) translateY(-2px);
+  border-color: rgba(33, 126, 88, .42);
+  box-shadow: 0 8px 18px rgba(26, 65, 42, .16), 0 0 0 3px rgba(84, 189, 131, .1);
+}
+
+.personal-info-wrapper .avatar-status:focus-visible {
+  outline: 2px solid #54bd83;
+  outline-offset: 2px;
+}
+
+.personal-info-wrapper .avatar-status i {
+  flex: none;
+  animation: status-pulse 2.8s ease-in-out infinite;
+}
+
+.personal-info-wrapper .avatar-status-text {
+  display: inline-block;
+  animation: status-in .34s cubic-bezier(.2, .8, .2, 1) both;
+}
+
+.personal-info-wrapper .avatar-burst {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  pointer-events: none;
+}
+
+.personal-info-wrapper .avatar-burst i {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 6rem;
+  height: 6rem;
+  margin: -3rem 0 0 -3rem;
+  border: 2px solid rgba(229, 180, 92, .78);
+  border-radius: 50%;
+  opacity: 0;
+  animation: avatar-burst 1.15s cubic-bezier(.2, .7, .3, 1) forwards;
+}
+
+.personal-info-wrapper .avatar-burst i:nth-child(2) {
+  border-color: rgba(156, 224, 194, .75);
+  animation-delay: .18s;
+}
+
+.personal-info-wrapper .avatar-stage.is-boosting .avatar-status i {
+  background: #e5b45c !important;
+  box-shadow: 0 0 0 4px rgba(229, 180, 92, .2) !important;
+  animation: status-charge .8s ease-in-out infinite;
+}
+
+.personal-info-wrapper .avatar-stage.is-boosting .personal-img {
+  filter: brightness(1.07) saturate(1.09) !important;
+  box-shadow: 0 0 0 4px var(--blog-surface), 0 0 0 7px rgba(229, 180, 92, .42), 0 0 26px 6px rgba(229, 180, 92, .24) !important;
+}
+
+.personal-info-wrapper .avatar-stage.is-boosting .avatar-sparkle {
+  animation: sparkle-pop .85s ease both;
+}
+
+@keyframes status-shimmer {
+  0%, 60% { background-position: -120% 0; }
+  88%, 100% { background-position: 120% 0; }
+}
+
+@keyframes status-pulse {
+  0%, 100% { box-shadow: 0 0 0 3px rgba(84, 189, 131, .14); transform: scale(1); }
+  50% { box-shadow: 0 0 0 5px rgba(84, 189, 131, .06); transform: scale(1.12); }
+}
+
+@keyframes status-charge {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.35); }
+}
+
+@keyframes status-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes avatar-burst {
+  0% { opacity: 0; transform: scale(.82); }
+  18% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.85); }
+}
+
+@keyframes sparkle-pop {
+  0% { transform: rotate(0) scale(1); }
+  45% { transform: rotate(75deg) scale(1.18); }
+  100% { transform: rotate(90deg) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .personal-info-wrapper .avatar-status,
+  .personal-info-wrapper .avatar-status i,
+  .personal-info-wrapper .avatar-status-text,
+  .personal-info-wrapper .avatar-burst i,
+  .personal-info-wrapper .avatar-stage.is-boosting .avatar-sparkle {
+    animation: none;
+  }
+
+  .personal-info-wrapper .avatar-burst {
+    display: none;
+  }
+}
+
+// 光波从星标下方经过，不要把它切成两半
+.personal-info-wrapper .avatar-sparkle {
+  z-index: 3;
 }

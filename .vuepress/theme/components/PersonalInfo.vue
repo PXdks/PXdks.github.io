@@ -1,13 +1,29 @@
 <template>
   <div class="personal-info-wrapper">
-    <div v-if="$themeConfig.authorAvatar" class="avatar-stage">
+    <div
+      v-if="$themeConfig.authorAvatar"
+      class="avatar-stage"
+      :class="{ 'is-boosting': boosting }"
+    >
       <span class="avatar-sparkle" aria-hidden="true">✦</span>
       <img
         class="personal-img"
         :src="$withBase($themeConfig.authorAvatar)"
         :alt="`${$themeConfig.author || '博主'}的头像`"
       />
-      <span class="avatar-status" aria-label="持续更新中"><i></i> 灵感补给中</span>
+      <span v-if="boosting" :key="burstKey" class="avatar-burst" aria-hidden="true">
+        <i></i><i></i>
+      </span>
+      <button
+        type="button"
+        class="avatar-status"
+        title="点一下，补点灵感"
+        aria-live="polite"
+        @click="boostInspiration"
+      >
+        <i aria-hidden="true"></i>
+        <span :key="statusText" class="avatar-status-text">{{ statusText }}</span>
+      </button>
     </div>
     <h3 class="name" v-if="$themeConfig.author">
       {{ $themeConfig.author }}
@@ -36,10 +52,20 @@
 </template>
 
 <script>
-import { defineComponent, computed } from "vue-demi";
+import { defineComponent, computed, ref, onBeforeUnmount } from "vue-demi";
 import { RecoIcon } from "@vuepress-reco/core/lib/components";
 import { getOneColor } from "@theme/helpers/other";
 import { useInstance } from "@theme/helpers/composable";
+
+const DEFAULT_STATUS = "灵感补给中";
+const BOOST_LINES = [
+  "灵感 +1",
+  "星光已到账",
+  "正在续杯",
+  "码字模式",
+  "今日宜动笔",
+  "发呆也是补给",
+];
 
 export default defineComponent({
   components: { RecoIcon },
@@ -56,7 +82,34 @@ export default defineComponent({
       })
     );
 
-    return { socialLinks };
+    // 「灵感补给中」的小仪式：点击换一句短状态并放一圈光波，片刻后自动复原。
+    // 纯视觉反馈，不读写任何业务数据，也不影响原有筛选/跳转逻辑。
+    const statusText = ref(DEFAULT_STATUS);
+    const boosting = ref(false);
+    const burstKey = ref(0);
+    let resetTimer = null;
+    let lastLine = -1;
+
+    const boostInspiration = () => {
+      let next = Math.floor(Math.random() * BOOST_LINES.length);
+      if (next === lastLine) next = (next + 1) % BOOST_LINES.length;
+      lastLine = next;
+      statusText.value = BOOST_LINES[next];
+      boosting.value = true;
+      burstKey.value += 1; // 连点时重建光波节点，让动画重新播放
+      if (resetTimer) clearTimeout(resetTimer);
+      resetTimer = setTimeout(() => {
+        boosting.value = false;
+        statusText.value = DEFAULT_STATUS;
+        resetTimer = null;
+      }, 2400);
+    };
+
+    onBeforeUnmount(() => {
+      if (resetTimer) clearTimeout(resetTimer);
+    });
+
+    return { socialLinks, statusText, boosting, burstKey, boostInspiration };
   },
 });
 </script>
