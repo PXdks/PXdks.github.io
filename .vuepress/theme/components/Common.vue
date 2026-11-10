@@ -166,6 +166,28 @@ export default defineComponent({
       // 挂载后至少停留这么久，否则退场动画没有落点，会显得很突兀
       const MIN_AFTER_MOUNT = 400
 
+      let done = false
+      let hardTimer = null
+      const finish = () => {
+        if (done) return
+        done = true
+        if (hardTimer) clearTimeout(hardTimer)
+        document.removeEventListener('visibilitychange', onVisibility)
+        firstLoad.value = false
+        // v-show 的退场动画同样可能被暂停在 leave 阶段，覆盖层就一直盖着内容；
+        // 动画时长过后再兜一次底，正常情况下此时元素已是 display:none。
+        setTimeout(() => {
+          const el = document.querySelector('.loading-wrapper')
+          if (el && getComputedStyle(el).display !== 'none') {
+            document.body.classList.add('loading-settled')
+          }
+        }, 900)
+      }
+      const onVisibility = () => {
+        // 切到后台时 rAF 会被整个暂停，回来之前先把内容放行
+        if (document.visibilityState === 'hidden') finish()
+      }
+
       const tick = () => {
         // 以「页面导航开始」为基准计时：CSS 动画在 HTML 解析时就已经开始了，
         // 如果脚本加载慢，挂载时动画其实早已跑完，不该再让用户多等
@@ -179,11 +201,16 @@ export default defineComponent({
           (pageElapsed >= MIN_DURATION && sinceMount >= MIN_AFTER_MOUNT && ready) ||
           pageElapsed >= MAX_DURATION
         ) {
-          firstLoad.value = false
-        } else {
+          finish()
+        } else if (!done) {
           window.requestAnimationFrame(tick)
         }
       }
+
+      // 只靠 tick 里的 MAX_DURATION 判断是不够的：后台标签页、省电模式、
+      // 无头浏览器都会暂停 rAF，tick 再也不执行，加载页会一直挡着内容。
+      hardTimer = setTimeout(finish, MAX_DURATION + 600)
+      document.addEventListener('visibilitychange', onVisibility)
       window.requestAnimationFrame(tick)
     }
 

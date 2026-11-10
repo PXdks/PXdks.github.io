@@ -5362,3 +5362,110 @@ body #nprogress .peg {
 .personal-info-wrapper .avatar-sparkle {
   z-index: 3;
 }
+
+// ===== R8 列表可读性与筛选可发现性 =====
+.home-blog .category-filters-wrap {
+  position: relative;
+}
+
+.home-blog .category-fade-cue {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  right: .3rem;
+  display: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  place-items: center;
+  padding-bottom: .12rem;
+  border: 1px solid rgba(33, 126, 88, .22);
+  border-radius: 50%;
+  background: var(--blog-surface, #fff);
+  box-shadow: 0 2px 8px rgba(20, 60, 42, .13);
+  color: #2f8a63;
+  font-size: 1rem;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  transform: translateY(-50%);
+  animation: category-cue-nudge 1.8s ease-in-out infinite;
+  transition: background .2s ease, border-color .2s ease, transform .2s ease;
+}
+
+.home-blog .category-fade-cue:hover,
+.home-blog .category-fade-cue:focus-visible {
+  border-color: rgba(33, 126, 88, .5);
+  background: #fff;
+  transform: translateY(-50%) scale(1.08);
+  outline: none;
+  animation: none;
+}
+
+.home-blog .category-fade-cue:focus-visible {
+  box-shadow: 0 0 0 3px rgba(48, 157, 104, .35);
+}
+
+@media (max-width: 760px) {
+  .home-blog .category-filters-wrap {
+    margin-right: -1rem;
+  }
+
+  .home-blog .category-filters {
+    margin-right: 0;
+  }
+
+  .home-blog .category-filters-wrap.has-overflow .category-filters {
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 2.5rem), transparent 100%);
+  }
+
+  .home-blog .category-filters-wrap.has-overflow .category-fade-cue {
+    display: grid;
+  }
+}
+
+@keyframes category-cue-nudge {
+  0%, 100% { transform: translate(0, -50%); }
+  50% { transform: translate(3px, -50%); }
+}
+
+// 正文里每个链接都带一个外链小箭头，密集时非常吵；默认压低，hover 再点亮
+.page .icon.outbound,
+.theme-reco-content .icon.outbound {
+  opacity: .32 !important;
+  transition: opacity .2s ease !important;
+}
+
+.page a:hover > .icon.outbound,
+.page a:hover > span > .icon.outbound,
+.theme-reco-content a:hover > .icon.outbound,
+.theme-reco-content a:hover > span > .icon.outbound {
+  opacity: .9 !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-blog .category-fade-cue {
+    animation: none;
+  }
+}
+
+// 整卡可点：给非链接区域一个明确的可点暗示与键盘焦点反馈
+.abstract-wrapper .abstract-item {
+  cursor: pointer;
+}
+
+.abstract-wrapper .abstract-item:focus-within {
+  outline: 3px solid rgba(48, 157, 104, .45);
+  outline-offset: 2px;
+}
+
+.abstract-wrapper .abstract-item a,
+.abstract-wrapper .abstract-item button {
+  cursor: pointer;
+}
+
+// 首屏加载层的二级兜底：rAF 长时间被暂停时 Vue 的 leave 过渡可能卡住，
+// Common.vue 会在过渡时长之后给 body 加上这个类，直接放行内容。
+body.loading-settled .loading-wrapper {
+  display: none !important;
+}

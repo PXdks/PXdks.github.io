@@ -154,6 +154,7 @@
           class="blog-list"
           @mousemove="handleListPointerMove"
           @mouseleave="handleListPointerLeave"
+          @click="handleCardClick"
         >
           <div class="post-explorer" aria-label="文章筛选">
             <div class="explorer-heading">
@@ -208,30 +209,43 @@
                 @click="postQuery = ''"
               >×</button>
             </label>
-            <div class="category-filters" role="group" aria-label="按分类筛选文章">
-              <button
-                type="button"
-                :class="{ active: selectedCategory === '' }"
-                :aria-pressed="selectedCategory === '' ? 'true' : 'false'"
-                @click="selectedCategory = ''"
-              >全部文章</button>
-              <button
-                v-for="category in categoryOptions"
-                :key="category.name"
-                type="button"
-                :class="{ active: selectedCategory === category.name }"
-                :aria-pressed="selectedCategory === category.name ? 'true' : 'false'"
-                @click="selectedCategory = category.name"
-              >{{ category.name }}</button>
-              <button
-                class="favorite-filter"
-                type="button"
-                :class="{ active: savedOnly }"
-                :aria-pressed="savedOnly ? 'true' : 'false'"
-                @click="savedOnly = !savedOnly"
+            <div class="category-filters-wrap" :class="{ 'has-overflow': categoryHasMore }">
+              <div
+                class="category-filters"
+                role="group"
+                aria-label="按分类筛选文章"
+                @scroll.passive="syncCategoryFade"
               >
-                我的收藏 <span>{{ savedPostPaths.length }}</span>
-              </button>
+                <button
+                  type="button"
+                  :class="{ active: selectedCategory === '' }"
+                  :aria-pressed="selectedCategory === '' ? 'true' : 'false'"
+                  @click="selectedCategory = ''"
+                >全部文章</button>
+                <button
+                  v-for="category in categoryOptions"
+                  :key="category.name"
+                  type="button"
+                  :class="{ active: selectedCategory === category.name }"
+                  :aria-pressed="selectedCategory === category.name ? 'true' : 'false'"
+                  @click="selectedCategory = category.name"
+                >{{ category.name }}</button>
+                <button
+                  class="favorite-filter"
+                  type="button"
+                  :class="{ active: savedOnly }"
+                  :aria-pressed="savedOnly ? 'true' : 'false'"
+                  @click="savedOnly = !savedOnly"
+                >
+                  我的收藏 <span>{{ savedPostPaths.length }}</span>
+                </button>
+              </div>
+              <button
+                class="category-fade-cue"
+                type="button"
+                aria-label="向右查看更多分类"
+                @click="scrollCategoryFilters"
+              >›</button>
             </div>
           </div>
           <note-abstract
@@ -350,6 +364,7 @@ export default defineComponent({
       selectedCategory: "",
       compactPosts: false,
       savedOnly: false,
+      categoryHasMore: false,
       savedPostPaths: [],
       heroAutoplay: false,
       reducedMotion: false,
@@ -658,6 +673,15 @@ export default defineComponent({
       );
     };
 
+    // 移动端分类条是横向滚动的：右侧还有内容时给一条渐隐 + 箭头，
+    // 划到底就自动收起，避免把最后一个分类误显示成"被禁用"。
+    const syncCategoryFade = () => {
+      const el = document.querySelector(".category-filters");
+      if (!el) return;
+      state.categoryHasMore =
+        el.scrollWidth - el.clientWidth - el.scrollLeft > 12;
+    };
+
     onMounted(() => {
       document.addEventListener("keydown", handleSearchShortcut);
       document.body.classList.add("home-cover-page");
@@ -707,6 +731,8 @@ export default defineComponent({
         state.savedPostPaths = [];
       }
       document.addEventListener("visibilitychange", handleHeroVisibility);
+      window.addEventListener("resize", syncCategoryFade);
+      window.requestAnimationFrame(syncCategoryFade);
       animateStats();
       startHeroAutoplay();
     });
@@ -714,6 +740,7 @@ export default defineComponent({
     onBeforeUnmount(() => {
       document.removeEventListener("keydown", handleSearchShortcut);
       window.removeEventListener("scroll", updateCoverNavbar);
+      window.removeEventListener("resize", syncCategoryFade);
       document.removeEventListener("visibilitychange", handleHeroVisibility);
       stopHeroAutoplay();
       if (statFrame !== null) {
@@ -742,6 +769,7 @@ export default defineComponent({
       statDisplay,
       categoryOptions,
       filteredPosts,
+      syncCategoryFade,
       handleHeroPointerMove,
       handleHeroPointerLeave,
       handleListPointerMove,
@@ -756,6 +784,27 @@ export default defineComponent({
     };
   },
   methods: {
+    // 卡片空白处也能打开文章：把点击区域从标题那一行扩大到整卡。
+    // 链接/按钮/输入框与拖选文字一律不接管，避免影响收藏、筛选和复制。
+    scrollCategoryFilters() {
+      const el = document.querySelector(".category-filters");
+      if (!el) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollBy({
+        left: Math.max(160, el.clientWidth * 0.7),
+        behavior: reduced ? "auto" : "smooth",
+      });
+    },
+    handleCardClick(event) {
+      const target = event.target;
+      if (!target || !target.closest) return;
+      const card = target.closest(".abstract-item");
+      if (!card) return;
+      if (target.closest("a, button, input, label")) return;
+      if (window.getSelection && String(window.getSelection()).trim()) return;
+      const link = card.querySelector(".title a");
+      if (link) link.click();
+    },
     changeHeroImage(direction) {
       const total = this.heroImages.length;
       const nextIndex = (this.heroIndex + direction + total) % total;
