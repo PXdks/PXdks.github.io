@@ -155,6 +155,7 @@
           @mousemove="handleListPointerMove"
           @mouseleave="handleListPointerLeave"
           @click="handleCardClick"
+          @keydown="handleListKeydown"
         >
           <div class="post-explorer" aria-label="文章筛选">
             <div class="explorer-heading">
@@ -199,6 +200,8 @@
                 type="search"
                 placeholder="搜索标题、摘要或标签…"
                 aria-label="搜索文章标题、摘要或标签，按斜杠键可快速聚焦"
+                title="按 / 聚焦，按回车跳到结果"
+                @keydown.enter="jumpToFirstResult"
               />
               <kbd v-if="!postQuery" class="search-shortcut" aria-hidden="true">/</kbd>
               <button
@@ -303,6 +306,19 @@
     <ModuleTransition delay="0.24">
       <Content v-show="recoShowModule" class="home-center" custom />
     </ModuleTransition>
+
+    <button
+      v-show="showBackToTop"
+      class="back-to-top-fab"
+      type="button"
+      aria-label="回到页面顶部"
+      title="回到顶部"
+      @click="scrollToPageTop"
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 19V5m0 0-6 6m6-6 6 6" />
+      </svg>
+    </button>
   </div>
 </template>
 
@@ -365,6 +381,7 @@ export default defineComponent({
       compactPosts: false,
       savedOnly: false,
       categoryHasMore: false,
+      showBackToTop: false,
       savedPostPaths: [],
       heroAutoplay: false,
       reducedMotion: false,
@@ -671,6 +688,22 @@ export default defineComponent({
         "--scroll-progress",
         Math.min(1, Math.max(0, progress)).toFixed(4)
       );
+      state.showBackToTop = window.pageYOffset > 600;
+    };
+
+    // 分页控件是 <span>，默认键盘到不了；补上语义与焦点，
+    // 页码切换后 DOM 会重建，所以每次都重新增强一次。
+    const enhancePagination = () => {
+      const items = document.querySelectorAll(".pagation-list .jump");
+      items.forEach((el) => {
+        if (el.classList.contains("bgprimary") || getComputedStyle(el).display === "none") {
+          el.removeAttribute("tabindex");
+          el.removeAttribute("role");
+          return;
+        }
+        el.setAttribute("role", "button");
+        el.setAttribute("tabindex", "0");
+      });
     };
 
     // 移动端分类条是横向滚动的：右侧还有内容时给一条渐隐 + 箭头，
@@ -733,6 +766,7 @@ export default defineComponent({
       document.addEventListener("visibilitychange", handleHeroVisibility);
       window.addEventListener("resize", syncCategoryFade);
       window.requestAnimationFrame(syncCategoryFade);
+      window.setTimeout(enhancePagination, 400);
       animateStats();
       startHeroAutoplay();
     });
@@ -770,6 +804,7 @@ export default defineComponent({
       categoryOptions,
       filteredPosts,
       syncCategoryFade,
+      enhancePagination,
       handleHeroPointerMove,
       handleHeroPointerLeave,
       handleListPointerMove,
@@ -784,8 +819,6 @@ export default defineComponent({
     };
   },
   methods: {
-    // 卡片空白处也能打开文章：把点击区域从标题那一行扩大到整卡。
-    // 链接/按钮/输入框与拖选文字一律不接管，避免影响收藏、筛选和复制。
     scrollCategoryFilters() {
       const el = document.querySelector(".category-filters");
       if (!el) return;
@@ -795,6 +828,8 @@ export default defineComponent({
         behavior: reduced ? "auto" : "smooth",
       });
     },
+    // 卡片空白处也能打开文章：把点击区域从标题那一行扩大到整卡。
+    // 链接/按钮/输入框与拖选文字一律不接管，避免影响收藏、筛选和复制。
     handleCardClick(event) {
       const target = event.target;
       if (!target || !target.closest) return;
@@ -804,6 +839,43 @@ export default defineComponent({
       if (window.getSelection && String(window.getSelection()).trim()) return;
       const link = card.querySelector(".title a");
       if (link) link.click();
+    },
+    scrollToPageTop() {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+    },
+    handleListKeydown(event) {
+      const target = event.target;
+      if (!target || !target.matches) return;
+      // 分页「跳转至 ___ [前往]」：回车直接跳页，少点一次按钮
+      if (event.key === "Enter" && target.matches(".jumpinp input")) {
+        const go = document.querySelector(".pagation .gobtn");
+        if (go) {
+          event.preventDefault();
+          go.click();
+        }
+        return;
+      }
+      // 分页数字 / 上一页 / 下一页：Enter 或空格等价于点击
+      if (
+        (event.key === "Enter" || event.key === " ") &&
+        target.classList.contains("jump") &&
+        target.getAttribute("tabindex") === "0"
+      ) {
+        event.preventDefault();
+        target.click();
+      }
+    },
+    jumpToFirstResult() {
+      const list = document.querySelector("#latest-posts");
+      if (!list) return;
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      list.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+      // 结果滚动到位后把焦点交给第一条，键盘用户连按 Enter 就能打开
+      const first = document.querySelector(".abstract-wrapper .abstract-item .title a");
+      if (first) {
+        window.setTimeout(() => first.focus({ preventScroll: true }), reduced ? 0 : 480);
+      }
     },
     changeHeroImage(direction) {
       const total = this.heroImages.length;
@@ -878,6 +950,7 @@ export default defineComponent({
     paginationChange(page) {
       setTimeout(() => {
         window.scrollTo(0, this.heroHeight);
+        this.enhancePagination();
       }, 100);
     },
     getPagesByTags(tagInfo) {
