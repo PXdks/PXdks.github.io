@@ -19,7 +19,7 @@
             :style="popupWindowStyle"
             ref="popupWindow">
             <div class="logo">
-              <img :src="getImgUrl(item)" />
+              <img :src="getImgUrl(item)" @error="onAvatarError" />
             </div>
             <div class="info">
               <div class="title">
@@ -44,6 +44,8 @@ import { defineComponent, reactive, computed, ref, onMounted } from 'vue-demi'
 import md5 from 'md5'
 import { getOneColor } from '@theme/helpers/other'
 import { useInstance } from '@theme/helpers/composable'
+
+const FALLBACK_AVATAR = '/friend-avatar.svg'
 
 const useDetail = () => {
   const instance = useInstance()
@@ -128,14 +130,28 @@ export default defineComponent({
       })
     })
 
+    // 优先用配置里的头像；否则尝试 Gravatar；都没有就用本地占位图。
+    // 注意这里是 JS 字符串，参数必须写 "&"，写 "&amp;" 会被当成字面量导致 404。
     const getImgUrl = (info) => {
-      const { logo = '', email = '' } = info
-      if (logo && /^http/.test(logo)) return logo
-      if (logo && !/^http/.test(logo)) return instance.$withBase(logo)
-      return `//1.gravatar.com/avatar/${md5(email || '')}?s=50&amp;d=mm&amp;r=x`
+      const { logo = '', avatar = '', email = '' } = info
+      const src = logo || avatar
+      if (src && /^(https?:)?\/\//.test(src)) return src
+      if (src) return instance.$withBase(src)
+      if (email) {
+        return `https://www.gravatar.com/avatar/${md5(email.trim().toLowerCase())}?s=50&d=mm&r=x`
+      }
+      return instance.$withBase(FALLBACK_AVATAR)
     }
 
-    return { dataAddColor, popupWindowStyle, showDetail, hideDetail, getImgUrl }
+    // 外链头像失败时退回本地占位图，避免裂图
+    const onAvatarError = (e) => {
+      const img = e.target
+      const fallback = instance.$withBase(FALLBACK_AVATAR)
+      if (img.getAttribute('src') === fallback) return
+      img.setAttribute('src', fallback)
+    }
+
+    return { dataAddColor, popupWindowStyle, showDetail, hideDetail, getImgUrl, onAvatarError }
   }
 })
 </script>
