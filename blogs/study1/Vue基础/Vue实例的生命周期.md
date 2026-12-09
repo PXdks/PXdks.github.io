@@ -76,4 +76,4 @@ Console.log(document.getElementById('h3').innerText);
 
 更多关于 Vues 生命周期函数可查看[vue.js](https://cn.vuejs.org/v2/guide/instance.html#%E5%AE%9E%E4%BE%8B%E7%94%9F%E5%91%BD%E5%91%A8%E6%9C%9F%E9%92%A9%E5%AD%90)官网。
 全部示意图
-![](https://cn.vuejs.org/images/lifecycle.png)
+![](/images/posts/vue-lifecycle.png)
