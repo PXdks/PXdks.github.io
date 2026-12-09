@@ -6,7 +6,11 @@
       :key="index"
       @mouseenter="showDetail($event)"
       @mouseleave="hideDetail($event)"
-      target="_blank">
+      @focusin="showDetail($event)"
+      @focusout="hideDetail($event)"
+      tabindex="0"
+      role="group"
+      :aria-label="`${item.title} 友链，聚焦查看详情`">
       <span
         class="list-style"
         :style="{ 'backgroundColor': item.color }">
@@ -28,7 +32,9 @@
                   class="btn-go"
                   :style="{ 'backgroundColor': item.color }"
                   :href="item.link"
-                  target="_blank">GO</a>
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :aria-label="`访问 ${item.title}`">GO</a>
               </div>
               <p v-if="item.desc">{{ item.desc }}</p>
             </div>
@@ -57,28 +63,27 @@ const useDetail = () => {
   })
 
   const adjustPosition = (dom) => {
-    const { offsetWidth } = document.body
-    const { x, width } = dom.getBoundingClientRect()
-    const distanceToRight = offsetWidth - (x + width)
-
-    if (distanceToRight < 0) {
-      const { offsetLeft } = dom
-      popupWindowStyle.left = offsetLeft + distanceToRight + 'px'
-    }
+    const rect = dom.getBoundingClientRect()
+    const gap = 12
+    const correction = rect.right > window.innerWidth - gap
+      ? window.innerWidth - gap - rect.right
+      : rect.left < gap ? gap - rect.left : 0
+    if (correction) popupWindowStyle.left = `${parseFloat(popupWindowStyle.left) + correction}px`
   }
 
   const showDetail = (e) => {
-    const currentDom = e.target
+    const currentDom = e.currentTarget
     const popupWindowWrapper = currentDom.querySelector('.popup-window-wrapper')
     popupWindowWrapper.style.display = 'block'
     const popupWindow = currentDom.querySelector('.popup-window')
     const infoWrapper = document.querySelector('.info-wrapper')
     const { clientWidth } = currentDom
     const { clientWidth: windowWidth, clientHeight: windowHeight } = popupWindow
+    if (!infoWrapper) return
 
-    if (isPC) {
+    if (isPC.value) {
       popupWindowStyle.left = (clientWidth - windowWidth) / 2 + 'px'
-      popupWindowStyle.top = -windowHeight + 'px'
+      popupWindowStyle.top = -windowHeight - 8 + 'px'
 
       infoWrapper.style.overflow = 'visible'
 
@@ -86,26 +91,17 @@ const useDetail = () => {
         adjustPosition(popupWindow)
       })
     } else {
-      const getPosition = function (element) {
-        const dc = document
-        const rec = element.getBoundingClientRect()
-        let _x = rec.left
-        let _y = rec.top
-        _x += dc.documentElement.scrollLeft || dc.body.scrollLeft
-        _y += dc.documentElement.scrollTop || dc.body.scrollTop
-        return { left: _x, top: _y }
-      }
-
-      infoWrapper.style.overflow = 'hidden'
-      const left = getPosition(currentDom).left - getPosition(infoWrapper).left
-
-      popupWindowStyle.left = (-left + (infoWrapper.clientWidth - popupWindow.clientWidth) / 2) + 'px'
-      popupWindowStyle.top = -windowHeight + 'px'
+      const itemRect = currentDom.getBoundingClientRect()
+      const panelRect = infoWrapper.getBoundingClientRect()
+      infoWrapper.style.overflow = 'visible'
+      popupWindowStyle.left = panelRect.left - itemRect.left + (panelRect.width - windowWidth) / 2 + 'px'
+      popupWindowStyle.top = -windowHeight - 8 + 'px'
     }
   }
 
   const hideDetail = (e) => {
-    const currentDom = e.target.querySelector('.popup-window-wrapper')
+    if (e.relatedTarget && e.currentTarget.contains(e.relatedTarget)) return
+    const currentDom = e.currentTarget.querySelector('.popup-window-wrapper')
     currentDom.style.display = 'none'
   }
 
@@ -236,4 +232,53 @@ export default defineComponent({
   transition opacity .5s
 .fade-enter, .fade-leave-to
   opacity 0
+
+.friend-link-item
+  padding: 7px 11px 7px 22px
+  border: 1px solid var(--blog-border)
+  border-radius: 999px
+  background: var(--blog-surface)
+  color: var(--blog-ink)
+  font-weight: 650
+  transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease
+  &:hover, &:focus-visible
+    transform: translateY(-2px)
+    border-color: var(--blog-accent-line)
+    box-shadow: 0 8px 20px var(--blog-accent-soft)
+  &:focus-visible
+    outline: 3px solid rgba(48, 157, 104, .38)
+    outline-offset: 2px
+  .popup-window
+    z-index: 20
+    border: 1px solid var(--blog-border)
+    border-radius: 15px
+    background: var(--blog-surface)
+    box-shadow: 0 18px 42px rgba(20, 42, 30, .2)
+    backdrop-filter: blur(16px)
+    max-width: calc(100vw - 24px)
+    .btn-go
+      display: inline-flex
+      align-items: center
+      justify-content: center
+      width: 2rem
+      height: 2rem
+      border-radius: 50%
+      text-decoration: none
+      font-weight: 750
+      &:focus-visible
+        outline: 3px solid rgba(48, 157, 104, .45)
+        outline-offset: 2px
+
+@media (max-width: 760px)
+  .friend-link-item
+    min-height: 38px
+    margin: 4px 3px 7px
+    .popup-window
+      width: 260px
+
+@media (prefers-reduced-motion: reduce)
+  .friend-link-item
+    transition: none
+    &:hover, &:focus-visible
+      transform: none
 </style>
