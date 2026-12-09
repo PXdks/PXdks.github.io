@@ -7,16 +7,6 @@ categories:
   - 工具 Tool
 ---
 
----
-
----
-
----
-
-npm install
-​---
-
----
 
 ::: tip
 
@@ -24,7 +14,7 @@ Vuepress 是 Vue 作者尤雨溪开发的文档工具
 
 :::
 
-<!-- more -->****
+<!-- more -->
 
 ###### 关于 Vuepress
 
