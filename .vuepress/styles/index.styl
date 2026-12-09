@@ -5175,6 +5175,90 @@ body #nprogress .peg {
   }
 }
 
+/* R11 首页卡片精简：保留插画与收藏入口，把摘要和元信息收进更短的阅读节奏。 */
+.abstract-wrapper:not(.compact-list) .abstract-item,
+.abstract-wrapper:not(.compact-list) .abstract-item:first-child {
+  min-height: 0 !important;
+  padding: 1.05rem 1.3rem .9rem !important;
+  gap: .35rem .9rem !important;
+  border-radius: 19px !important;
+  box-shadow: 0 8px 24px rgba(25, 51, 37, .065) !important;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item:hover,
+.abstract-wrapper:not(.compact-list) .abstract-item:first-child:hover {
+  padding-right: 1.3rem !important;
+  padding-left: 1.3rem !important;
+  box-shadow: 0 14px 30px rgba(25, 68, 42, .12) !important;
+  transform: translateY(-2px) !important;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .title,
+.abstract-wrapper:not(.compact-list) .abstract-item:first-child > .title {
+  min-height: 2.25rem;
+  padding-right: 5.8rem;
+  font-size: clamp(1.12rem, 1.55vw, 1.32rem);
+  line-height: 1.4;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .abstract {
+  max-height: 3.55rem;
+  -webkit-line-clamp: 2;
+  font-size: .92rem;
+  line-height: 1.72;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .post-doodle {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .post-doodle .doodle-emoji {
+  font-size: 1.45rem;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+  gap: .2rem .7rem;
+  margin-top: .15rem;
+  padding-top: .45rem;
+  font-size: .78rem;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item .save-post {
+  height: 36px;
+  min-height: 36px;
+  font-size: .82rem;
+}
+
+@media (max-width: 760px) {
+  .abstract-wrapper:not(.compact-list) .abstract-item,
+  .abstract-wrapper:not(.compact-list) .abstract-item:first-child,
+  .abstract-wrapper:not(.compact-list) .abstract-item:hover,
+  .abstract-wrapper:not(.compact-list) .abstract-item:first-child:hover {
+    padding: .9rem !important;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > .title,
+  .abstract-wrapper:not(.compact-list) .abstract-item:first-child > .title {
+    min-height: 0;
+    padding-right: 5.1rem;
+    font-size: 1rem;
+    line-height: 1.42;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > .abstract {
+    max-height: 3rem;
+    font-size: .84rem;
+    line-height: 1.65;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > .post-doodle {
+    width: 40px;
+    height: 40px;
+  }
+}
+
 /* 分类侧栏紧凑比例：降低单行高度，保留清晰的点击区域。 */
 .home-blog-wrapper .info-wrapper .category-wrapper > .category-item {
   margin-bottom: .45rem !important;
