@@ -1,0 +1,307 @@
+/* ==========================================================================
+   R10 · 细节质感升级
+   目标：把文章页从「整齐」推到「精致」—— 补齐行内代码、分隔线、表格、
+   标题锚点、列表标记等此前没有设计过的细节，全部沿用现有绿色/紫色体系。
+   ========================================================================== */
+
+/* ---------- 1. 行内代码：从纯灰底升级为带主色描边的胶囊 ---------- */
+.page .theme-reco-content :not(pre) > code {
+  padding: .16em .46em;
+  margin: 0 .12em;
+  border: 1px solid var(--blog-border);
+  border-radius: 7px;
+  background: var(--blog-accent-soft);
+  color: #1c6b4b;
+  font-family: "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
+  font-size: .86em;
+  font-weight: 500;
+  word-break: break-word;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
+}
+
+.page .theme-reco-content :not(pre) > code:hover {
+  border-color: var(--blog-accent-line);
+  background: var(--blog-accent-mid);
+}
+
+:root.dark .page .theme-reco-content :not(pre) > code {
+  border-color: rgba(119, 200, 181, .26);
+  background: rgba(119, 200, 181, .13);
+  color: #9fe0c6;
+}
+
+:root.dark .page .theme-reco-content :not(pre) > code:hover {
+  background: rgba(119, 200, 181, .22);
+}
+
+/* 代码块内的 code 不受影响，保持原有高亮配色 */
+.page .theme-reco-content pre code {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: 400;
+}
+
+/* ---------- 2. 分隔线：细线升级为居中渐隐 + 菱形节点 ---------- */
+.page .theme-reco-content hr {
+  height: 1px;
+  margin: 2.4rem auto;
+  border: 0;
+  background: linear-gradient(90deg, transparent, var(--blog-accent-line) 22%, rgba(158, 132, 216, .4) 78%, transparent);
+  position: relative;
+  overflow: visible;
+}
+
+.page .theme-reco-content hr::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--blog-accent-line);
+  background: var(--blog-surface);
+  content: '';
+  transform: translate(-50%, -50%) rotate(45deg);
+  transition: transform .3s ease, border-color .3s ease;
+}
+
+.page .theme-reco-content hr:hover::after {
+  border-color: #48aa7e;
+  transform: translate(-50%, -50%) rotate(135deg) scale(1.25);
+}
+
+/* ---------- 3. 表格：斑马纹 + 表头强调 + 行悬停高亮 ---------- */
+.page .theme-reco-content thead th {
+  background: linear-gradient(180deg, var(--blog-accent-soft), transparent);
+  font-weight: 700;
+  letter-spacing: .02em;
+  white-space: nowrap;
+}
+
+.page .theme-reco-content tbody tr:nth-child(even) {
+  background: rgba(33, 126, 88, .035);
+}
+
+:root.dark .page .theme-reco-content tbody tr:nth-child(even) {
+  background: rgba(119, 200, 181, .05);
+}
+
+.page .theme-reco-content tbody tr {
+  transition: background .18s ease;
+}
+
+.page .theme-reco-content tbody tr:hover {
+  background: var(--blog-accent-soft);
+}
+
+.page .theme-reco-content td:first-child {
+  font-weight: 600;
+}
+
+/* ---------- 4. 标题锚点：悬停标题时浮现 # 链接 ---------- */
+.page .theme-reco-content h2,
+.page .theme-reco-content h3,
+.page .theme-reco-content h4 {
+  position: relative;
+}
+
+.page .theme-reco-content h2 .header-anchor,
+.page .theme-reco-content h3 .header-anchor,
+.page .theme-reco-content h4 .header-anchor {
+  margin-left: .4rem;
+  color: var(--blog-accent-line);
+  font-weight: 400;
+  opacity: 0;
+  transition: opacity .2s ease, transform .2s ease;
+}
+
+.page .theme-reco-content h2:hover .header-anchor,
+.page .theme-reco-content h3:hover .header-anchor,
+.page .theme-reco-content h4:hover .header-anchor {
+  opacity: 1;
+}
+
+.page .theme-reco-content h2 .header-anchor:hover,
+.page .theme-reco-content h3 .header-anchor:hover,
+.page .theme-reco-content h4 .header-anchor:hover {
+  color: #48aa7e;
+}
+
+/* ---------- 5. 列表标记：换成主色，层级更清楚 ---------- */
+.page .theme-reco-content ul > li::marker {
+  color: #48aa7e;
+}
+
+.page .theme-reco-content ol > li::marker {
+  color: #48aa7e;
+  font-weight: 700;
+}
+
+:root.dark .page .theme-reco-content ul > li::marker,
+:root.dark .page .theme-reco-content ol > li::marker {
+  color: #77c8b5;
+}
+
+/* 嵌套列表换用空心标记，层级一目了然 */
+.page .theme-reco-content ul ul > li::marker {
+  color: var(--blog-muted);
+}
+
+/* ---------- 6. 任务列表：勾选框更清晰 ---------- */
+.page .theme-reco-content li.task-list-item {
+  list-style: none;
+}
+
+.page .theme-reco-content li.task-list-item input[type="checkbox"] {
+  margin: 0 .5em .18em -1.3em;
+  vertical-align: middle;
+  accent-color: #48aa7e;
+  transform: scale(1.12);
+}
+
+/* ---------- 7. 图片：加柔和描边与说明文字样式 ---------- */
+.page .theme-reco-content img {
+  border: 1px solid var(--blog-border);
+  border-radius: 12px;
+}
+
+.page .theme-reco-content p > img:only-child {
+  display: block;
+  margin: 1.6rem auto;
+}
+
+.page .theme-reco-content p > em:only-child {
+  display: block;
+  margin-top: -.8rem;
+  color: var(--blog-muted);
+  font-size: .86rem;
+  text-align: center;
+}
+
+/* ---------- 8. 引用块内的段落：去掉多余外边距，保持紧凑 ---------- */
+.page .theme-reco-content blockquote > p:first-child {
+  margin-top: 0;
+}
+
+.page .theme-reco-content blockquote > p:last-child {
+  margin-bottom: 0;
+}
+
+.page .theme-reco-content blockquote cite,
+.page .theme-reco-content blockquote em {
+  color: var(--blog-muted);
+}
+
+/* ---------- 9. 强调文本：用主色下划线替代默认加粗 ---------- */
+.page .theme-reco-content strong {
+  color: var(--blog-ink);
+  font-weight: 700;
+  background: linear-gradient(transparent 62%, var(--blog-accent-mid) 62%, var(--blog-accent-mid) 92%, transparent 92%);
+}
+
+/* ---------- 10. 链接：下划线随悬停展开 ---------- */
+.page .theme-reco-content a:not(.header-anchor):not(.btn-go) {
+  text-decoration: none;
+  background-image: linear-gradient(var(--blog-accent-line), var(--blog-accent-line));
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  background-size: 0 1.5px;
+  transition: background-size .28s ease, color .2s ease;
+}
+
+.page .theme-reco-content a:not(.header-anchor):not(.btn-go):hover {
+  background-size: 100% 1.5px;
+}
+
+/* ---------- 11. 代码块：语言标签与圆角统一 ---------- */
+.page .theme-reco-content div[class*="language-"] {
+  border: 1px solid rgba(119, 200, 181, .14);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.page .theme-reco-content div[class*="language-"]::before {
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  opacity: .62;
+}
+
+/* ---------- 12. 脚注与 kbd ---------- */
+.page .theme-reco-content kbd {
+  padding: .12em .42em;
+  border: 1px solid var(--blog-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  background: var(--blog-surface);
+  color: var(--blog-ink);
+  font-family: inherit;
+  font-size: .84em;
+}
+
+/* ---------- 13. 首页卡片：悬停时顶部渐变线亮起 ---------- */
+.abstract-item {
+  transition: transform .28s ease, box-shadow .28s ease, border-color .28s ease;
+}
+
+.abstract-item:hover {
+  border-color: var(--blog-accent-line);
+}
+
+/* ---------- 14. 平滑的页面切换入场 ---------- */
+@keyframes r10-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page .theme-reco-content > * {
+  animation: r10-fade-up .45s cubic-bezier(.22, .8, .3, 1) both;
+}
+
+.page .theme-reco-content > *:nth-child(1) { animation-delay: 0s; }
+.page .theme-reco-content > *:nth-child(2) { animation-delay: .04s; }
+.page .theme-reco-content > *:nth-child(3) { animation-delay: .08s; }
+.page .theme-reco-content > *:nth-child(4) { animation-delay: .12s; }
+.page .theme-reco-content > *:nth-child(5) { animation-delay: .16s; }
+.page .theme-reco-content > *:nth-child(n+6) { animation-delay: .2s; }
+
+/* ---------- 15. 无障碍：尊重减少动效偏好 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .page .theme-reco-content > * {
+    animation: none;
+  }
+
+  .page .theme-reco-content :not(pre) > code,
+  .page .theme-reco-content hr::after,
+  .page .theme-reco-content tbody tr,
+  .page .theme-reco-content a:not(.header-anchor):not(.btn-go),
+  .abstract-item {
+    transition: none;
+  }
+}
+
+/* ---------- 16. 移动端：收紧行内代码与表格内边距 ---------- */
+@media (max-width: 700px) {
+  .page .theme-reco-content :not(pre) > code {
+    padding: .12em .36em;
+    font-size: .82em;
+  }
+
+  .page .theme-reco-content hr {
+    margin: 1.8rem auto;
+  }
+
+  .page .theme-reco-content th,
+  .page .theme-reco-content td {
+    padding: .5rem .7rem;
+  }
+}
