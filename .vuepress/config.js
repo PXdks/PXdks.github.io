@@ -196,6 +196,8 @@ module.exports = {
                     volume: 0.25,
                     // 关闭歌词显示
                     lrcType: 0,
+                    // 自定义歌单，追加到网易云歌单之后。改 .vuepress/music.js 即可加歌
+                    additionalAudios: require("./music"),
                 },
                 mobile: {
                     cover: false,
