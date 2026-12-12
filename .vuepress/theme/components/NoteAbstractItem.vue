@@ -1,25 +1,47 @@
 <template>
   <div
     class="abstract-item"
-    @click="$router.push(item.path)">
+    tabindex="0"
+    role="article"
+    :aria-label="`${item.title}，文章卡片`"
+    @click="$router.push(item.path)"
+    @keydown.enter.self.prevent="openArticle">
     <reco-icon v-if="item.frontmatter.sticky" icon="reco-sticky" />
     <div class="title">
       <reco-icon v-if="item.frontmatter.keys" icon="reco-lock" />
       <router-link :to="item.path">{{item.title}}</router-link>
     </div>
-    <button
-      class="save-post"
-      type="button"
-      :aria-pressed="isSaved ? 'true' : 'false'"
-      :aria-label="isSaved ? '取消收藏这篇文章' : '收藏这篇文章'"
-      :title="isSaved ? '已收藏，点击取消' : '收藏文章'"
-      @click.stop="toggleSaved"
-    >
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
-      </svg>
-      <span>{{ isSaved ? '已收藏' : '收藏' }}</span>
-    </button>
+    <div class="post-card-actions">
+      <button
+        class="save-post"
+        type="button"
+        :aria-pressed="isSaved ? 'true' : 'false'"
+        :aria-label="isSaved ? '取消收藏这篇文章' : '收藏这篇文章'"
+        :title="isSaved ? '已收藏，点击取消' : '收藏文章'"
+        @click.stop="toggleSaved"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1-4.4-4.3 6.1-.9L12 3Z" />
+        </svg>
+        <span>{{ isSaved ? '已收藏' : '收藏' }}</span>
+      </button>
+      <button
+        class="copy-post-link"
+        type="button"
+        :aria-label="copyState === 'copied' ? '文章链接已复制' : '复制文章链接'"
+        :title="copyState === 'copied' ? '链接已复制' : (copyState === 'failed' ? '复制失败，请重试' : '复制文章链接')"
+        @click.stop="copyLink"
+      >
+        <svg v-if="copyState !== 'copied'" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M10 13a5 5 0 0 0 7.1 0l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7M14 11a5 5 0 0 0-7.1 0l-3 3A5 5 0 0 0 11 21.1l1.7-1.7" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+          <path d="m5 12 4 4L19 6" />
+        </svg>
+        <span>{{ copyState === 'copied' ? '已复制' : (copyState === 'failed' ? '再试一次' : '复制链接') }}</span>
+      </button>
+      <span class="sr-only" aria-live="polite">{{ copyState === 'copied' ? '文章链接已复制' : (copyState === 'failed' ? '复制失败' : '') }}</span>
+    </div>
     <div class="post-doodle" :class="'post-doodle-' + doodleTone" aria-hidden="true">
       <span class="doodle-orbit doodle-orbit-one"></span>
       <span class="doodle-orbit doodle-orbit-two"></span>
@@ -42,7 +64,7 @@ export default defineComponent({
   components: { PageInfo, RecoIcon },
   props: ['item', 'currentPage', 'currentTag'],
   data () {
-    return { isSaved: false }
+    return { isSaved: false, copyState: '' }
   },
   computed: {
     excerptHtml () {
@@ -80,7 +102,37 @@ export default defineComponent({
   mounted () {
     this.syncSavedState()
   },
+  beforeDestroy () {
+    if (this.copyTimer) clearTimeout(this.copyTimer)
+  },
   methods: {
+    openArticle () {
+      this.$router.push(this.item.path)
+    },
+    async copyLink () {
+      const url = new URL(this.item.path, window.location.origin).href
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(url)
+        } else {
+          const field = document.createElement('textarea')
+          field.value = url
+          field.setAttribute('readonly', '')
+          field.style.position = 'fixed'
+          field.style.opacity = '0'
+          document.body.appendChild(field)
+          field.select()
+          const copied = document.execCommand('copy')
+          document.body.removeChild(field)
+          if (!copied) throw new Error('Clipboard unavailable')
+        }
+        this.copyState = 'copied'
+      } catch (error) {
+        this.copyState = 'failed'
+      }
+      if (this.copyTimer) clearTimeout(this.copyTimer)
+      this.copyTimer = setTimeout(() => { this.copyState = '' }, 1800)
+    },
     readSavedPosts () {
       try {
         const stored = window.localStorage.getItem('farewell:saved-posts')

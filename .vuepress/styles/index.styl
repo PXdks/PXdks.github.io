@@ -1383,6 +1383,142 @@ body.reading-focus-mode .page .theme-reco-content .content__default {
   }
 }
 
+/* R12 文章卡片动作：复制链接与收藏同组显示，焦点和反馈状态一眼可辨。 */
+.abstract-wrapper .abstract-item:focus-visible {
+  outline: 3px solid rgba(48, 157, 104, .48);
+  outline-offset: 3px;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > .post-card-actions {
+  position: absolute;
+  z-index: 3;
+  right: 1rem;
+  bottom: .8rem;
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+}
+
+.abstract-wrapper .post-card-actions .save-post,
+.abstract-wrapper .post-card-actions .copy-post-link {
+  position: static !important;
+  inset: auto !important;
+  display: inline-flex;
+  min-width: 38px;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem;
+  padding: 0 .65rem;
+  border: 1px solid var(--blog-border);
+  border-radius: 11px;
+  background: var(--blog-surface);
+  color: var(--blog-muted);
+  font: inherit;
+  font-size: .78rem;
+  font-weight: 680;
+  cursor: pointer;
+  transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s ease, box-shadow .18s ease;
+}
+
+.abstract-wrapper .post-card-actions svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.abstract-wrapper .post-card-actions .save-post svg {
+  fill: none;
+}
+
+.abstract-wrapper .post-card-actions .save-post[aria-pressed="true"] {
+  border-color: rgba(194, 145, 57, .3);
+  background: rgba(255, 245, 214, .7);
+  color: #9a7027;
+}
+
+.abstract-wrapper .post-card-actions .copy-post-link:hover,
+.abstract-wrapper .post-card-actions .copy-post-link:focus-visible {
+  border-color: rgba(43, 139, 91, .4);
+  background: rgba(231, 247, 237, .95);
+  color: #24794e;
+}
+
+.abstract-wrapper .post-card-actions .copy-post-link:active,
+.abstract-wrapper .post-card-actions .save-post:active {
+  transform: scale(.96);
+}
+
+.abstract-wrapper .post-card-actions button:focus-visible {
+  outline: 3px solid rgba(48, 157, 104, .5);
+  outline-offset: 2px;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+  padding-right: 7rem;
+}
+
+.abstract-wrapper .post-card-actions .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 760px) {
+  .abstract-wrapper:not(.compact-list) .abstract-item > .post-card-actions {
+    right: .7rem;
+    bottom: .65rem;
+    gap: .3rem;
+  }
+
+  .abstract-wrapper .post-card-actions .save-post,
+  .abstract-wrapper .post-card-actions .copy-post-link {
+    width: 38px;
+    min-width: 38px;
+    height: 38px;
+    min-height: 38px;
+    padding: 0;
+  }
+
+  .abstract-wrapper .post-card-actions button span:not(.sr-only) {
+    display: none;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+    padding-right: 6.5rem;
+  }
+}
+
+:root.dark .abstract-wrapper .post-card-actions .save-post[aria-pressed="true"] {
+  border-color: rgba(229, 180, 92, .35);
+  background: rgba(108, 81, 33, .3);
+  color: #f0cc81;
+}
+
+:root.dark .abstract-wrapper .post-card-actions .copy-post-link:hover,
+:root.dark .abstract-wrapper .post-card-actions .copy-post-link:focus-visible {
+  background: rgba(44, 104, 70, .32);
+  color: #a5e0bf;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .abstract-wrapper .post-card-actions .save-post,
+  .abstract-wrapper .post-card-actions .copy-post-link {
+    transition: none;
+  }
+}
+
 /* Night atlas polish: layered cover, instrument-like archive controls, and crisp article rhythm. */
 .home-blog > .hero {
   isolation: isolate;
@@ -5676,6 +5812,69 @@ body.loading-settled .loading-wrapper {
   .home-blog .pagation-list .jumpinp,
   .home-blog .pagation-list .gobtn {
     display: none !important;
+  }
+}
+
+/* R12 文章动作布局：桌面放在卡片尾部，紧凑模式收在标题侧边。 */
+.abstract-wrapper:not(.compact-list) .abstract-item > .post-card-actions {
+  position: absolute;
+  right: 1rem;
+  bottom: .8rem;
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.abstract-wrapper .post-card-actions .save-post,
+.abstract-wrapper .post-card-actions .copy-post-link {
+  position: static !important;
+  inset: auto !important;
+}
+
+.abstract-wrapper .post-card-actions .save-post,
+.abstract-wrapper .post-card-actions .copy-post-link {
+  min-height: 38px;
+}
+
+.abstract-wrapper.compact-list .abstract-item > .post-card-actions {
+  position: absolute;
+  top: .55rem;
+  right: .65rem;
+  display: flex;
+  align-items: center;
+  gap: .3rem;
+}
+
+.abstract-wrapper.compact-list .abstract-item > .post-card-actions .save-post,
+.abstract-wrapper.compact-list .abstract-item > .post-card-actions .copy-post-link {
+  width: 34px;
+  min-width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+}
+
+.abstract-wrapper.compact-list .abstract-item > .post-card-actions button span:not(.sr-only) {
+  display: none;
+}
+
+.abstract-wrapper.compact-list .abstract-item > .title {
+  padding-right: 5.7rem;
+}
+
+.abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+  padding-right: 7rem;
+}
+
+@media (max-width: 760px) {
+  .abstract-wrapper:not(.compact-list) .abstract-item > .post-card-actions {
+    right: .7rem;
+    bottom: .65rem;
+    gap: .3rem;
+  }
+
+  .abstract-wrapper:not(.compact-list) .abstract-item > div:last-child {
+    padding-right: 6.5rem;
   }
 }
 
