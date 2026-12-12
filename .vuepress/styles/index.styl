@@ -5866,6 +5866,39 @@ body.loading-settled .loading-wrapper {
   padding-right: 7rem;
 }
 
+/* 分类数量徽标：筛选前即可看出每类文章规模。 */
+.home-blog .category-filters .filter-count {
+  display: inline-flex;
+  min-width: 1.45rem;
+  height: 1.45rem;
+  margin-left: .3rem;
+  padding: 0 .35rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(39, 144, 91, .1);
+  color: #278f5b;
+  font-size: .76rem;
+  font-weight: 750;
+  line-height: 1;
+  box-sizing: border-box;
+}
+
+.home-blog .category-filters button.active .filter-count {
+  background: rgba(255, 255, 255, .2);
+  color: inherit;
+}
+
+:root.dark .home-blog .category-filters .filter-count {
+  background: rgba(122, 219, 171, .14);
+  color: #8ee0b5;
+}
+
+:root.dark .home-blog .category-filters button.active .filter-count {
+  background: rgba(255, 255, 255, .2);
+  color: inherit;
+}
+
 @media (max-width: 760px) {
   .abstract-wrapper:not(.compact-list) .abstract-item > .post-card-actions {
     right: .7rem;

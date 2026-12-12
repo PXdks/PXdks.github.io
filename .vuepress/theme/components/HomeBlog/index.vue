@@ -223,16 +223,18 @@
                   type="button"
                   :class="{ active: selectedCategory === '' }"
                   :aria-pressed="selectedCategory === '' ? 'true' : 'false'"
+                  :aria-label="`全部文章，${$recoPosts.length} 篇`"
                   @click="selectedCategory = ''"
-                >全部文章</button>
+                >全部文章 <span class="filter-count">{{ $recoPosts.length }}</span></button>
                 <button
                   v-for="category in categoryOptions"
                   :key="category.name"
                   type="button"
                   :class="{ active: selectedCategory === category.name }"
                   :aria-pressed="selectedCategory === category.name ? 'true' : 'false'"
+                  :aria-label="`${category.name}，${category.pages.length} 篇`"
                   @click="selectedCategory = category.name"
-                >{{ category.name }}</button>
+                >{{ category.name }} <span class="filter-count">{{ category.pages.length }}</span></button>
                 <button
                   class="favorite-filter"
                   type="button"
