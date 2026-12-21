@@ -38,7 +38,9 @@ fi
 
 # 如果你想要部署到 https://USERNAME.github.io
 # 用 HEAD:master，避免本地默认分支名是 main 时推送失败
-git push -f https://github.com/PXdks/PXdks.github.io.git HEAD:master
+# 用 SSH：HTTPS 推大体积产物（本站音频约 48MB）会被 schannel 中途掐断，
+# 表现为命令无输出、退出码 0 但远端没更新。SSH 已验证可以传完。
+git push -f git@github.com:PXdks/PXdks.github.io.git HEAD:master
 
 # 如果发布到 https://USERNAME.github.io/<REPO>  REPO=github上的项目
 # git push -f git@github.com:USERNAME/<REPO>.git master:gh-pages
