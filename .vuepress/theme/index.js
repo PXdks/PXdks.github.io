@@ -23,7 +23,8 @@ module.exports = (options, ctx) => ({
     // loading-page 已由 @theme/components/LoadingPage.vue 在 Common.vue 内局部注册接管，
     // 这里不再注入插件自带的吃豆人加载页（省掉一份无用的全局样式）
     '@vuepress-reco/pagation',
-    '@vuepress-reco/comments',
+    // 不再注册 @vuepress-reco/comments：它会引入 Valine（依赖已停服的 LeanCloud）。
+    // Comments / AccessNumber 已由 enhanceApp.js 用 giscus + 静态基线组件覆盖注册。
     '@vuepress/active-header-links',
     ['@vuepress/medium-zoom', {
       selector: '.theme-reco-content :not(a) > img'

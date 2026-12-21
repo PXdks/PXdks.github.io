@@ -4,9 +4,10 @@ import localMixin from '@theme/mixins/locales'
 import { interceptRouterError, fixRouterError404 } from '@theme/helpers/other'
 import { setupCodeCopy } from '@theme/helpers/codeCopy'
 import { setupCommandPalette } from '@theme/helpers/commandPalette'
-import { setupCommentFix } from '@theme/helpers/commentFix'
 import { setupReaderTools } from '@theme/helpers/readerTools'
 import { install } from 'vue-demi'
+import GiscusComments from '@theme/components/GiscusComments.vue'
+import AccessNumber from '@theme/components/AccessNumber.vue'
 
 export default ({
   Vue,
@@ -17,6 +18,12 @@ export default ({
   install(Vue)
   Vue.mixin(postMixin)
   Vue.mixin(localMixin)
+
+  // 覆盖 @vuepress-reco/vuepress-plugin-comments 的全局组件：
+  // Comments 原本是 Valine（依赖 LeanCloud，已公告 2027-01-12 停服），
+  // 这里换成 giscus；AccessNumber 原本读 LeanCloud Counter，改读静态基线 /views.json。
+  Vue.component('Comments', GiscusComments)
+  Vue.component('AccessNumber', AccessNumber)
   // if (!isServer) {
   //   addScriptToHead('//kit.fontawesome.com/51b01de608.js')
   //   registerCodeThemeCss(siteData.themeConfig.codeTheme)
@@ -27,8 +34,6 @@ export default ({
 
   if (!isServer) {
     setupCodeCopy(router)
-    // 评论修复：Valine 硬编码的 jsdelivr CDN 不可达时改走本地 SDK
-    setupCommentFix()
     // R13 全局命令面板：Ctrl/Cmd+K 搜索文章与页面、执行动作
     setupCommandPalette(router)
     // R14 阅读工具箱：字数统计、目录大纲、排版微调

@@ -41,13 +41,13 @@ export default defineComponent({
     const instance = useInstance()
     const showAccessNumber = computed(() => {
       const {
-        $themeConfig: { valineConfig },
-        $themeLocaleConfig: { valineConfig: valineLocalConfig }
+        $themeConfig: { commentConfig },
+        $themeLocaleConfig: { commentConfig: commentLocalConfig }
       } = instance
 
-      const vc = valineLocalConfig || valineConfig
+      const cc = commentLocalConfig || commentConfig
 
-      return vc && vc.visitor != false
+      return cc && cc.visitor != false
     })
     return { version, showAccessNumber }
   }

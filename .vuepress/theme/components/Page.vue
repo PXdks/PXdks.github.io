@@ -90,19 +90,19 @@ export default defineComponent({
     // 是否显示评论
     const shouldShowComments = computed(() => {
       const { isShowComments } = instance.$frontmatter
-      const { showComment } = instance.$themeConfig.valineConfig || { showComment: true }
+      const { showComment } = instance.$themeConfig.commentConfig || { showComment: true }
       return (showComment !== false && isShowComments !== false) || (showComment === false && isShowComments === true)
     })
 
     const showAccessNumber = computed(() => {
       const {
-        $themeConfig: { valineConfig },
-        $themeLocaleConfig: { valineConfig: valineLocalConfig }
+        $themeConfig: { commentConfig },
+        $themeLocaleConfig: { commentConfig: commentLocalConfig }
       } = instance || {}
 
-      const vc = valineLocalConfig || valineConfig
+      const cc = commentLocalConfig || commentConfig
 
-      return vc && vc.visitor != false
+      return cc && cc.visitor != false
     })
 
     const lastUpdated = computed(() => {

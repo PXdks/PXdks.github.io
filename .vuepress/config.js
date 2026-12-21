@@ -33,9 +33,11 @@ module.exports = {
       colorName4: '#FF8C00' // 暗橙
     },
         type: "blog",
-        valineConfig: {
-            appId: "J85Qc7UYzCqbzCUcAAAcdmpg-gzGzoHsz", // your appId
-            appKey: "zKdwF5qkJXyNzkQhlus4v93y", // your appKey
+        // 评论已从 Valine/LeanCloud 迁到 giscus（GitHub Discussions）。
+        // LeanCloud 于 2027-01-12 停止服务并销毁数据，不再保留 appId/appKey。
+        // visitor 控制是否显示文章访问量（数据来自 /views.json 静态基线）。
+        commentConfig: {
+            visitor: true,
         },
         // 默认值是 true 。设置为 false 来禁用所有页面的 下一篇 链接
         nextLinks: true,
