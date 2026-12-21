@@ -1,0 +1,487 @@
+/* ============================================================
+   R13 全局命令面板 + 快捷键说明
+   颜色一律走主题变量，浅色/暗色由 applyMode 自动切换，不硬编码。
+   ============================================================ */
+
+/* ---------- 面板容器 ---------- */
+.wb-cmd,
+.wb-keys
+  position fixed
+  inset 0
+  z-index 1200
+  display flex
+  align-items flex-start
+  justify-content center
+  padding 12vh 16px 16px
+  opacity 0
+  transition opacity .18s ease
+
+  &.show
+    opacity 1
+
+  &[hidden]
+    display none
+
+/* 打开面板时锁定页面滚动 */
+html.wb-cmd-lock
+  overflow hidden
+
+.wb-cmd-backdrop,
+.wb-keys-backdrop
+  position absolute
+  inset 0
+  background var(--mask-color, rgba(0, 0, 0, .45))
+  opacity .55
+  backdrop-filter blur(3px)
+
+/* ---------- 面板主体 ---------- */
+.wb-cmd-panel,
+.wb-keys-panel
+  position relative
+  z-index 1
+  width 100%
+  max-width 620px
+  max-height 70vh
+  display flex
+  flex-direction column
+  background var(--background-color, #fff)
+  color var(--text-color, #182c26)
+  border 1px solid var(--border-color, #dfe7e0)
+  border-radius 14px
+  box-shadow 0 24px 64px rgba(0, 0, 0, .22), 0 4px 14px rgba(0, 0, 0, .08)
+  overflow hidden
+  transform translateY(-10px) scale(.985)
+  transition transform .2s cubic-bezier(.2, .8, .2, 1)
+
+.wb-cmd.show .wb-cmd-panel,
+.wb-keys.show .wb-keys-panel
+  transform translateY(0) scale(1)
+
+/* ---------- 头部搜索框 ---------- */
+.wb-cmd-head
+  display flex
+  align-items center
+  gap 10px
+  padding 14px 14px 12px 16px
+  border-bottom 1px solid var(--border-color, #dfe7e0)
+  flex 0 0 auto
+
+.wb-cmd-search-icon
+  flex 0 0 auto
+  width 18px
+  height 18px
+  color var(--text-color-sub, #718179)
+
+  svg
+    width 100%
+    height 100%
+    fill none
+    stroke currentColor
+    stroke-width 2
+    stroke-linecap round
+    stroke-linejoin round
+
+.wb-cmd-input
+  flex 1 1 auto
+  min-width 0
+  border none
+  outline none
+  background transparent
+  color var(--text-color, #182c26)
+  font-size 16px
+  line-height 1.5
+  padding 2px 0
+
+  &::placeholder
+    color var(--text-color-sub, #718179)
+    opacity .8
+
+.wb-cmd-esc
+  flex 0 0 auto
+  padding 3px 8px
+  border 1px solid var(--border-color, #dfe7e0)
+  border-radius 6px
+  background var(--code-color, rgba(26, 63, 47, .07))
+  color var(--text-color-sub, #718179)
+  font-size 11px
+  line-height 1.4
+  cursor pointer
+  transition color .15s ease, border-color .15s ease
+
+  &:hover
+    color var(--text-color, #182c26)
+    border-color var(--text-color-sub, #718179)
+
+/* ---------- 结果列表 ---------- */
+.wb-cmd-list
+  flex 1 1 auto
+  min-height 0
+  margin 0
+  padding 6px 0
+  list-style none
+  overflow-y auto
+  overscroll-behavior contain
+
+  &::-webkit-scrollbar
+    width 8px
+
+  &::-webkit-scrollbar-thumb
+    border-radius 4px
+    background var(--border-color, #dfe7e0)
+
+.wb-cmd-group
+  padding 10px 16px 5px
+  font-size 11px
+  font-weight 600
+  letter-spacing .08em
+  text-transform uppercase
+  color var(--text-color-sub, #718179)
+  user-select none
+
+.wb-cmd-item
+  display flex
+  align-items center
+  gap 12px
+  padding 9px 16px
+  cursor pointer
+  border-left 2px solid transparent
+  transition background-color .12s ease, border-color .12s ease
+
+  &.active
+    background var(--code-color, rgba(26, 63, 47, .07))
+    border-left-color #229453
+
+  &:focus-visible
+    outline 2px solid #229453
+    outline-offset -2px
+
+.wb-cmd-icon
+  flex 0 0 auto
+  width 16px
+  height 16px
+  color var(--text-color-sub, #718179)
+
+  svg
+    width 100%
+    height 100%
+    fill none
+    stroke currentColor
+    stroke-width 1.8
+    stroke-linecap round
+    stroke-linejoin round
+
+.wb-cmd-item.active .wb-cmd-icon
+  color #229453
+
+.wb-cmd-main
+  flex 1 1 auto
+  min-width 0
+  display flex
+  flex-direction column
+  gap 2px
+
+  strong
+    font-size 14px
+    font-weight 500
+    line-height 1.4
+    color var(--text-color, #182c26)
+    white-space nowrap
+    overflow hidden
+    text-overflow ellipsis
+
+  small
+    font-size 12px
+    line-height 1.35
+    color var(--text-color-sub, #718179)
+    white-space nowrap
+    overflow hidden
+    text-overflow ellipsis
+
+  mark
+    background transparent
+    color #229453
+    font-weight 600
+    padding 0
+
+.wb-cmd-tags
+  flex 0 0 auto
+  display flex
+  gap 4px
+
+  em
+    font-style normal
+    font-size 11px
+    line-height 1
+    padding 3px 6px
+    border-radius 4px
+    background var(--code-color, rgba(26, 63, 47, .07))
+    color var(--text-color-sub, #718179)
+    white-space nowrap
+
+.wb-cmd-item kbd,
+.wb-cmd-foot kbd,
+.wb-cmd-trigger kbd
+  flex 0 0 auto
+  font-family inherit
+  font-size 11px
+  line-height 1
+  padding 3px 6px
+  border 1px solid var(--border-color, #dfe7e0)
+  border-radius 5px
+  background var(--code-color, rgba(26, 63, 47, .07))
+  color var(--text-color-sub, #718179)
+  white-space nowrap
+
+/* ---------- 空状态 ---------- */
+.wb-cmd-empty
+  display flex
+  flex-direction column
+  align-items center
+  gap 6px
+  padding 44px 16px
+  text-align center
+  cursor default
+
+  span
+    font-size 14px
+    color var(--text-color, #182c26)
+
+  small
+    font-size 12px
+    color var(--text-color-sub, #718179)
+
+/* ---------- 底部提示 ---------- */
+.wb-cmd-foot
+  flex 0 0 auto
+  display flex
+  align-items center
+  justify-content space-between
+  gap 12px
+  padding 9px 14px 9px 16px
+  border-top 1px solid var(--border-color, #dfe7e0)
+  background var(--code-color, rgba(26, 63, 47, .07))
+
+.wb-cmd-hint
+  display flex
+  flex-wrap wrap
+  gap 12px
+  font-size 11px
+  color var(--text-color-sub, #718179)
+
+  span
+    display inline-flex
+    align-items center
+    gap 4px
+
+.wb-cmd-help-link
+  flex 0 0 auto
+  display inline-flex
+  align-items center
+  gap 5px
+  border none
+  background transparent
+  color var(--text-color-sub, #718179)
+  font-size 11px
+  cursor pointer
+  padding 2px 4px
+  border-radius 4px
+  transition color .15s ease
+
+  &:hover
+    color #229453
+
+/* ---------- 悬浮触发按钮 ---------- */
+/* 放左下角：右下角是看板娘，底部正中偏左是 APlayer，都会被遮挡 */
+.wb-cmd-trigger
+  position fixed
+  left 20px
+  bottom 84px
+  z-index 900
+  display inline-flex
+  align-items center
+  gap 7px
+  padding 8px 12px
+  border 1px solid var(--border-color, #dfe7e0)
+  border-radius 999px
+  background var(--background-color, #fff)
+  color var(--text-color-sub, #718179)
+  font-size 12px
+  line-height 1
+  cursor pointer
+  box-shadow var(--box-shadow, 0 10px 32px rgba(27, 52, 39, .07))
+  transition transform .2s ease, box-shadow .2s ease, color .2s ease, border-color .2s ease
+
+  svg
+    width 14px
+    height 14px
+    fill none
+    stroke currentColor
+    stroke-width 2
+    stroke-linecap round
+    stroke-linejoin round
+
+  &:hover
+    color #229453
+    border-color #229453
+    transform translateY(-2px)
+    box-shadow var(--box-shadow-hover, 0 18px 44px rgba(27, 52, 39, .13))
+
+  &:focus-visible
+    outline 2px solid #229453
+    outline-offset 2px
+
+/* ---------- 快捷键说明 ---------- */
+.wb-keys
+  align-items center
+  padding-top 12vh
+
+.wb-keys-panel
+  max-width 460px
+
+.wb-keys-head
+  display flex
+  align-items center
+  justify-content space-between
+  padding 16px 18px 12px
+  border-bottom 1px solid var(--border-color, #dfe7e0)
+
+  h2
+    margin 0
+    font-size 16px
+    font-weight 600
+    text-align left
+    color var(--text-color, #182c26)
+
+.wb-keys-close
+  width 28px
+  height 28px
+  border none
+  border-radius 6px
+  background transparent
+  color var(--text-color-sub, #718179)
+  font-size 20px
+  line-height 1
+  cursor pointer
+  transition background-color .15s ease, color .15s ease
+
+  &:hover
+    background var(--code-color, rgba(26, 63, 47, .07))
+    color var(--text-color, #182c26)
+
+  &:focus-visible
+    outline 2px solid #229453
+    outline-offset 1px
+
+.wb-keys-list
+  margin 0
+  padding 8px 18px 4px
+  overflow-y auto
+
+  > div
+    display flex
+    align-items center
+    justify-content space-between
+    gap 16px
+    padding 9px 0
+    border-bottom 1px dashed var(--border-color, #dfe7e0)
+
+    &:last-child
+      border-bottom none
+
+  dt
+    flex 0 0 auto
+    display flex
+    align-items center
+    gap 5px
+    font-size 12px
+    color var(--text-color-sub, #718179)
+
+  dd
+    margin 0
+    font-size 13px
+    text-align right
+    color var(--text-color, #182c26)
+
+  kbd
+    font-family inherit
+    font-size 11px
+    line-height 1
+    padding 4px 7px
+    border 1px solid var(--border-color, #dfe7e0)
+    border-radius 5px
+    background var(--code-color, rgba(26, 63, 47, .07))
+    color var(--text-color, #182c26)
+    white-space nowrap
+
+.wb-keys-note
+  margin 0
+  padding 10px 18px 16px
+  font-size 12px
+  color var(--text-color-sub, #718179)
+
+/* ---------- 轻提示 ---------- */
+.wb-toast
+  position fixed
+  left 50%
+  bottom 96px
+  z-index 1300
+  padding 9px 16px
+  border-radius 999px
+  background var(--text-color, #182c26)
+  color var(--background-color, #fff)
+  font-size 13px
+  line-height 1.4
+  white-space nowrap
+  box-shadow 0 8px 24px rgba(0, 0, 0, .18)
+  opacity 0
+  transform translate(-50%, 8px)
+  pointer-events none
+  transition opacity .2s ease, transform .2s ease
+
+  &.show
+    opacity 1
+    transform translate(-50%, 0)
+
+/* ---------- 减少动态效果 ---------- */
+@media (prefers-reduced-motion: reduce)
+  .wb-cmd,
+  .wb-keys,
+  .wb-cmd-panel,
+  .wb-keys-panel,
+  .wb-toast,
+  .wb-cmd-trigger
+    transition none
+    transform none
+
+  .wb-cmd.show .wb-cmd-panel,
+  .wb-keys.show .wb-keys-panel
+    transform none
+
+/* ---------- 窄屏适配 ---------- */
+@media (max-width: 700px)
+  .wb-cmd,
+  .wb-keys
+    padding 8vh 12px 12px
+
+  .wb-cmd-panel,
+  .wb-keys-panel
+    max-height 78vh
+    border-radius 12px
+
+  .wb-cmd-tags
+    display none
+
+  .wb-cmd-trigger
+    left 12px
+    bottom 72px
+    padding 8px 10px
+
+    span,
+    kbd
+      display none
+
+  .wb-cmd-foot
+    padding 8px 12px
+
+  .wb-cmd-hint span:nth-child(n+3)
+    display none
