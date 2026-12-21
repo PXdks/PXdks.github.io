@@ -8,7 +8,7 @@ const os = require('os')
 
 const PORT = 9337
 const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
-const BASE = 'http://127.0.0.1:8099'
+const BASE = process.env.PREVIEW_BASE || 'http://127.0.0.1:8099'
 const TARGET = (process.argv[2] && process.argv[2].trim()) || '/blogs/thoughts/first.html'
 const sleep = ms => new Promise(r => setTimeout(r, ms))
 
