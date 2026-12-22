@@ -15,10 +15,18 @@
  *
  * 4. 孤儿评论（指向已删除页面）不迁移：它们在原站本来就不可见。
  *
+ * 5. giscus 的匹配规则（client.js + services/github/getDiscussion.ts）：
+ *    - mapping=pathname 时 term = pathname.substring(1).replace(/\.\w+$/, '')
+ *      （/blogs/thoughts/first.html → blogs/thoughts/first）
+ *    - strict=1 时不按标题搜，而是搜正文里的 SHA-1(term)
+ *      search = `repo:... in:body "<sha1(term)>"`
+ *    所以标题要等于 term，正文还需要写入该哈希，缺一就 "Discussion not found"。
+ *
  * 幂等：脚本会先查已有 discussion / 评论，已存在则跳过，可重复执行。
  */
 const fs = require('fs')
 const path = require('path')
+const crypto = require('crypto')
 const { gql, OWNER, REPO } = require('./gh-graphql.js')
 
 const BACKUP = process.argv[2] ||
@@ -63,10 +71,19 @@ function fmtTime (iso) {
     `${p(d.getHours())}:${p(d.getMinutes())}`
 }
 
+/** giscus mapping=pathname + strict=1 时用的 term 与哈希 */
+function giscusTerm (url) {
+  return url.replace(/^\//, '').replace(/\.\w+$/, '')
+}
+function giscusHash (url) {
+  return crypto.createHash('sha1').update(giscusTerm(url), 'utf8').digest('hex')
+}
+
 async function findDiscussion (url) {
+  // strict=1 时 giscus 实际是按 in:body <sha1(term)> 搜的，跟着它搜才幂等
   const r = await gql(
     `query($search: String!) {
-      search(query: $search, type: DISCUSSION, first: 20) {
+      search(query: $search, type: DISCUSSION, last: 1) {
         nodes {
           ... on Discussion {
             id number title url
@@ -75,12 +92,10 @@ async function findDiscussion (url) {
         }
       }
     }`,
-    { search: `repo:${OWNER}/${REPO} in:title "${url}"` }
+    { search: `repo:${OWNER}/${REPO} in:body "${giscusHash(url)}"` }
   )
   if (r.errors) throw new Error('search failed: ' + JSON.stringify(r.errors).slice(0, 300))
-  const nodes = (r.data.search && r.data.search.nodes) || []
-  // 标题必须完全等于 pathname，避免模糊搜索命中相似标题
-  return nodes.find(n => n && n.title === url) || null
+  return (r.data.search && r.data.search.nodes || [])[0] || null
 }
 
 async function createDiscussion (url, body) {
@@ -95,7 +110,7 @@ async function createDiscussion (url, body) {
         discussion { id number title url }
       }
     }`,
-    { repo: repo.data.repository.id, cat: CATEGORY_ID, title: url, body }
+    { repo: repo.data.repository.id, cat: CATEGORY_ID, title: giscusTerm(url), body }
   )
   if (r.errors) throw new Error('createDiscussion failed: ' + JSON.stringify(r.errors).slice(0, 400))
   return r.data.createDiscussion.discussion
@@ -144,7 +159,9 @@ async function addComment (discussionId, body, replyToId) {
         ``,
         `原评论地址：${SITE}${url}`,
         ``,
-        `> 此 Discussion 由 giscus 自动关联到页面 \`${url}\`，请勿修改标题。`
+        `> 此 Discussion 由 giscus 自动关联到页面 \`${url}\`，请勿修改标题。`,
+        ``,
+        `<!-- giscus strict term sha1: ${giscusHash(url)} -->`
       ].join('\n')
       disc = await createDiscussion(url, body)
       console.log(`  新建 discussion #${disc.number} ${disc.url}`)

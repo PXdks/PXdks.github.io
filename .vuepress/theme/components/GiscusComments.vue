@@ -91,7 +91,8 @@ export default {
       script.setAttribute('data-repo-id', 'R_kgDOGsV7Tg')
       script.setAttribute('data-category', 'Announcements')
       script.setAttribute('data-category-id', 'DIC_kwDOGsV7Ts4DOA5N')
-      // pathname 映射：迁移时已按页面 pathname 建好 discussion，标题精确匹配
+      // pathname 映射 + strict 精确匹配：giscus 会按 SHA-1(pathname 去斜杠去扩展名)
+      // 在 Discussion 正文里搜哈希，迁移时已按这个规则写好，勿删正文里的哈希注释。
       script.setAttribute('data-mapping', 'pathname')
       script.setAttribute('data-strict', '1')
       script.setAttribute('data-reactions-enabled', '1')
