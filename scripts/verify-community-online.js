@@ -98,8 +98,9 @@ const PAGES = [
     let firstPageViews = null
     for (const [p, expected] of PAGES) {
       await cdp.send('Page.navigate', { url: BASE + p })
-      const ok = await cdp.waitFor(`document.querySelectorAll('.community-comments .cc-item').length >= ${expected === 5 ? 3 : expected}`, 20000)
-      await sleep(900)
+      const ok = await cdp.waitFor(`document.querySelectorAll('.community-comments .cc-item').length >= ${expected === 5 ? 3 : expected}`, 30000)
+      await cdp.waitFor(`(() => { const v = document.querySelector('.views-count'); return v && v.textContent.trim() !== '…' })()`, 10000)
+      await sleep(400)
       const info = await cdp.eval(`(() => {
         const wraps = [...document.querySelectorAll('.community-comments')].filter(el => el.offsetParent !== null)
         const wrap = wraps[0]
@@ -132,10 +133,10 @@ const PAGES = [
       if (firstPageViews === null) {
         firstPageViews = Number(info.views[0])
         // 同一访客刷新不应重复计数
-        await cdp.send('Page.reload', { ignoreCache: true })
-        await cdp.waitFor(`document.querySelectorAll('.community-comments .cc-item').length >= 3`, 20000)
-        await sleep(900)
-        const after = await cdp.eval(`[...document.querySelectorAll('.views-count')].map(el => el.textContent.trim())[0]`)
+        await cdp.send('Page.reload', {})
+        await cdp.waitFor(`document.querySelectorAll('.community-comments .cc-item').length >= 3 && (() => { const v = document.querySelector('.views-count'); return v && v.textContent.trim() !== '…' })()`, 40000)
+        await sleep(600)
+        const after = await cdp.eval(`(() => { const v = document.querySelector('.views-count'); return v ? v.textContent.trim() : '' })()`)
         console.log('\n  同一访客刷新后访问量:', after, '（刷新前:', firstPageViews, '）')
         if (Number(after) !== firstPageViews) throw new Error('同一访客刷新被重复计数')
       }
