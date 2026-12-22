@@ -1,16 +1,11 @@
 const http = require('http')
-const path = require('path')
 const crypto = require('crypto')
-const { createStore } = require('./community-store')
+const store = require('./cloud-store')
 const { describeDevice } = require('./device-label')
 const { lookupLocation, normalizeIp } = require('./location')
 
 const port = Number(process.env.PORT || process.env.COMMUNITY_PORT || 3001)
 const host = process.env.COMMUNITY_HOST || '0.0.0.0'
-const store = createStore(
-  process.env.COMMUNITY_DATA_FILE || path.join(__dirname, 'data/community.json'),
-  path.join(__dirname, 'seed.json')
-)
 // 公开站点与本地开发地址；可用 COMMUNITY_ORIGINS 覆盖（逗号分隔）
 const defaultOrigins = [
   'https://pxdks.github.io',
@@ -85,13 +80,7 @@ function publicComment (c) {
   }
 }
 
-function pageComments (page) {
-  return store.data.comments
-    .filter(c => c.path === page)
-    .slice()
-    .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
-    .map(publicComment)
-}
+let lastCleanupDay = 0
 
 const server = http.createServer(async (req, res) => {
   const origin = req.headers.origin
@@ -108,19 +97,20 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost')
     if (req.method === 'GET' && (url.pathname === '/health' || url.pathname === '/api/community/health')) {
-      return send(res, 200, { ok: true, comments: store.data.comments.length })
+      return send(res, 200, { ok: true, comments: await store.countComments() })
     }
 
     if (req.method === 'GET' && url.pathname === '/api/community/views') {
       const page = url.searchParams.get('path')
       if (!validPath(page)) return send(res, 400, { error: '页面地址无效' })
-      return send(res, 200, { views: store.data.views[page] || 0 })
+      return send(res, 200, { views: await store.getViews(page) })
     }
 
     if (req.method === 'GET' && url.pathname === '/api/community') {
       const page = url.searchParams.get('path')
       if (!validPath(page)) return send(res, 400, { error: '页面地址无效' })
-      return send(res, 200, { views: store.data.views[page] || 0, comments: pageComments(page) })
+      const { views, comments } = await store.getPage(page)
+      return send(res, 200, { views, comments: comments.map(publicComment) })
     }
 
     if (req.method !== 'POST' || !['/api/community/view', '/api/community/comments'].includes(url.pathname)) {
@@ -140,15 +130,17 @@ const server = http.createServer(async (req, res) => {
       const key = crypto.createHash('sha256').update(page + ':' + body.visitor).digest('hex')
       const day = Math.floor(Date.now() / DAY)
       let counted = false
-      if (store.data.seen[key] !== day && !limited('view:' + ip, 300, 60000)) {
-        store.data.seen[key] = day
-        // 只保留当天的去重记录，避免文件无限增长
-        for (const k of Object.keys(store.data.seen)) if (store.data.seen[k] < day) delete store.data.seen[k]
-        store.data.views[page] = (store.data.views[page] || 0) + 1
-        store.save()
+      let views = await store.getViews(page)
+      if (!(await store.seenToday(key, day)) && !limited('view:' + ip, 300, 60000)) {
+        await store.markSeen(key, day)
+        views = await store.incrementViews(page)
         counted = true
       }
-      return send(res, 200, { views: store.data.views[page] || 0, counted })
+      if (lastCleanupDay !== day) {
+        lastCleanupDay = day
+        store.cleanupSeen(day).catch(() => {})
+      }
+      return send(res, 200, { views, counted })
     }
 
     // 发表评论
@@ -158,17 +150,20 @@ const server = http.createServer(async (req, res) => {
     if (typeof body.content === 'string' && body.content.length > 2000) {
       return send(res, 400, { error: '评论内容请控制在 2000 字以内' })
     }
-    if (store.data.comments.length >= MAX_COMMENTS) return send(res, 503, { error: '评论数量已达上限，暂时无法提交' })
+    if ((await store.countComments()) >= MAX_COMMENTS) {
+      return send(res, 503, { error: '评论数量已达上限，暂时无法提交' })
+    }
     if (limited('comment:' + ip, 6, 60000)) return send(res, 429, { error: '提交过于频繁，请稍后再试' })
 
     let parentId = null
     if (body.parentId) {
-      const target = store.data.comments.find(c => c.id === body.parentId && c.path === body.path)
+      const samePage = await store.listComments(body.path)
+      const target = samePage.find(c => c.id === body.parentId)
       if (target) parentId = target.id
     }
 
     const location = clean(await lookupLocation(ip), 60) || '未知'
-    const comment = {
+    const saved = await store.addComment({
       id: crypto.randomBytes(16).toString('hex'),
       path: body.path,
       nick,
@@ -177,13 +172,12 @@ const server = http.createServer(async (req, res) => {
       location,
       device: describeDevice(req.headers['user-agent'] || ''),
       parentId
-    }
-    store.data.comments.push(comment)
-    store.save()
-    return send(res, 201, { comment: publicComment(comment) })
+    })
+    return send(res, 201, { comment: publicComment(saved) })
   } catch (error) {
     if (error && error.message === '请求过大') return send(res, 413, { error: '请求内容过大' })
     if (error instanceof SyntaxError) return send(res, 400, { error: '请求格式错误' })
+    console.error('[community] request failed:', (error && error.code) || '', error && error.message)
     return send(res, 500, { error: '服务暂时不可用，请稍后再试' })
   }
 })
