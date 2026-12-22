@@ -1,5 +1,5 @@
 <template>
-  <div class="giscus-wrapper" v-show="isShowComments">
+  <div class="comments-wrapper giscus-wrapper" v-show="isShowComments">
     <div ref="container" class="giscus"></div>
     <p v-if="failed" class="giscus-fallback">
       <template v-if="notInstalled">
