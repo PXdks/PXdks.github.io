@@ -1,36 +1,25 @@
 <template>
-  <span class="views-count" :style="numStyle">{{ display }}</span>
+  <span class="views-count" :style="numStyle" :title="flagTitle || '页面访问量'">{{ display }}</span>
 </template>
 
 <script>
 /**
- * 文章访问量（静态基线）。
+ * 文章访问量。
  *
- * 原实现依赖 LeanCloud 的 Counter（Valine 的 visitor 功能），LeanCloud 于
- * 2027-01-12 停止服务并销毁数据，因此改为读取随站点发布的 /views.json。
- * 该文件是 2026-12-21 从 LeanCloud 导出的历史读数，不再实时累加。
- *
- * 保留组件名与 props 形状，避免改动 PageInfo / Footer 的调用点。
+ * 打开页面时调用评论服务的 /api/community/view：服务端按「页面 + 本机访客 ID + 自然日」
+ * 去重后累加并返回最新读数，同一访客同一天刷新不会重复计数。
+ * 页脚里的站点总访问量只读取、不累加；只有打开首页时才会给 "/" 计数。
+ * 服务不可用时降级为 /views.json 里的历史基线，至少保留迁移前的读数。
  */
-let cachePromise = null
-
-function loadViews () {
-  if (cachePromise) return cachePromise
-  cachePromise = fetch('/views.json')
-    .then(r => {
-      if (!r.ok) throw new Error('HTTP ' + r.status)
-      return r.json()
-    })
-    .catch(() => null)
-  return cachePromise
-}
+import { fetchViews, recordView, loadViewBaseline } from '@theme/helpers/communityApi'
 
 export default {
   name: 'AccessNumber',
   props: {
     idVal: { type: String, default: '' },
     numStyle: { type: Object, default: null },
-    flagTitle: { type: String, default: '' }
+    flagTitle: { type: String, default: '' },
+    track: { type: Boolean, default: true }
   },
   data () {
     return { count: null }
@@ -38,24 +27,40 @@ export default {
   computed: {
     display () {
       return this.count === null ? '…' : String(this.count)
+    },
+    apiBase () {
+      const cc = this.$themeConfig && this.$themeConfig.commentConfig
+      return (cc && cc.apiBase) || ''
     }
   },
   mounted () {
-    this.fetchCount()
+    this.load()
   },
   watch: {
-    idVal () { this.fetchCount() }
+    idVal () { this.load() },
+    '$route.path' () { this.load() }
   },
   methods: {
-    async fetchCount () {
-      const data = await loadViews()
-      if (!data || !data.views) {
-        this.count = 0
-        return
-      }
-      // idVal 是页面 path，与 Counter 里存的 url 一致；首页传的是 "/"
+    async load () {
       const key = this.idVal || '/'
-      this.count = data.views[key] || 0
+      const currentPath = (this.$route && this.$route.path) || '/'
+      const shouldTrack = this.track && (key !== '/' || currentPath === '/')
+      const signature = `${key}|${shouldTrack ? 'track' : 'read'}`
+      if (signature === this.lastSignature) return
+      this.lastSignature = signature
+      const token = (this.loadToken = (this.loadToken || 0) + 1)
+
+      try {
+        const data = shouldTrack
+          ? await recordView(this.apiBase, key)
+          : await fetchViews(this.apiBase, key)
+        if (token !== this.loadToken) return
+        this.count = Number(data && data.views) || 0
+      } catch (error) {
+        const baseline = await loadViewBaseline()
+        if (token !== this.loadToken) return
+        this.count = (baseline && baseline.views && baseline.views[key]) || 0
+      }
     }
   }
 }

@@ -33,11 +33,12 @@ module.exports = {
       colorName4: '#FF8C00' // 暗橙
     },
         type: "blog",
-        // 评论已从 Valine/LeanCloud 迁到 giscus（GitHub Discussions）。
-        // LeanCloud 于 2027-01-12 停止服务并销毁数据，不再保留 appId/appKey。
-        // visitor 控制是否显示文章访问量（数据来自 /views.json 静态基线）。
+        // 评论与浏览量由自建服务（server/）提供：
+        // 历史评论已从 LeanCloud 备份迁移到服务端 seed，不再依赖 LeanCloud / giscus。
+        // visitor 控制是否显示文章访问量；apiBase 为评论服务地址（分享链接带 sharecode）。
         commentConfig: {
             visitor: true,
+            apiBase: process.env.COMMUNITY_API_BASE || "https://pxdks-blog-comments.app.workbuddy.host/?sharecode=MGQVGSAZ65",
         },
         // 默认值是 true 。设置为 false 来禁用所有页面的 下一篇 链接
         nextLinks: true,

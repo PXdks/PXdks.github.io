@@ -1,0 +1,13 @@
+{
+  "name": "blog-community-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Comments and page-view API for pxdks.github.io",
+  "main": "community.js",
+  "scripts": {
+    "start": "node community.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

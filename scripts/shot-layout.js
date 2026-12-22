@@ -65,7 +65,7 @@ async function waitForDevtools () {
     await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false })
     await send('Page.navigate', { url: BASE + TARGET })
     await sleep(6000)
-    await send('Runtime.evaluate', { expression: `(() => { const el = document.querySelector('.giscus-wrapper'); if (el) el.scrollIntoView({block:'start'}); return true; })()` })
+    await send('Runtime.evaluate', { expression: `(() => { const el = document.querySelector('.community-comments, .giscus-wrapper'); if (el) el.scrollIntoView({block:'start'}); return true; })()` })
     await sleep(14000)
 
     const r = await send('Runtime.evaluate', {

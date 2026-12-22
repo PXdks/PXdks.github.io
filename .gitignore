@@ -5,3 +5,5 @@ yarn.error
 .workbuddy/
 .shots/
 dev-server*.log
+server/data/
+.wbapp_*.genie
