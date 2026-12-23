@@ -6,7 +6,7 @@ import { setupCodeCopy } from '@theme/helpers/codeCopy'
 import { setupCommandPalette } from '@theme/helpers/commandPalette'
 import { setupReaderTools } from '@theme/helpers/readerTools'
 import { install } from 'vue-demi'
-import GiscusComments from '@theme/components/GiscusComments.vue'
+import CommunityComments from '@theme/components/CommunityComments.vue'
 import AccessNumber from '@theme/components/AccessNumber.vue'
 
 export default ({
@@ -20,9 +20,10 @@ export default ({
   Vue.mixin(localMixin)
 
   // 覆盖 @vuepress-reco/vuepress-plugin-comments 的全局组件：
-  // Comments 原本是 Valine（依赖已停服的 LeanCloud），这里换成 giscus（GitHub Discussions）；
+  // Comments 原本是 Valine（依赖已停服的 LeanCloud），这里换成自建评论区
+  // （服务端记录时间/归属地/设备，支持表情与回复；服务不可用时自动降级到 giscus）；
   // AccessNumber 原本读 LeanCloud Counter，改为读取 Vercount 公共计数器（失败时回退 /views.json）。
-  Vue.component('Comments', GiscusComments)
+  Vue.component('Comments', CommunityComments)
   Vue.component('AccessNumber', AccessNumber)
   // if (!isServer) {
   //   addScriptToHead('//kit.fontawesome.com/51b01de608.js')

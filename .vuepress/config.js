@@ -2,6 +2,16 @@ module.exports = {
     title: "Farewell",
     description: "It takes two to tango.",
     dest: "public",
+    // 只把博客正文与 Vue 组件当页面扫描：server/ 里的旧后端源码和依赖自带 README
+    // 曾被 VuePress 当成页面（产物出现 /server/node_modules/...，改 config 热重载时还会
+    // 让 @vuepress/plugin-blog 崩溃），这里统一排除。
+    patterns: [
+        "**/*.md",
+        "**/*.vue",
+        "!server/**",
+        "!scripts/**",
+        "!public/**",
+    ],
     locales: {
         "/": {
             lang: "zh-CN", // 仅供参考，具体 lang 配置根据自己需求定义
@@ -33,10 +43,12 @@ module.exports = {
       colorName4: '#FF8C00' // 暗橙
     },
         type: "blog",
-        // 评论：giscus（GitHub Discussions），数据存在本仓库 Discussions，历史评论已迁移。
+        // 评论：自建评论服务（server/community.js，部署在 WorkBuddy 云服务），
+        // 服务端按访客请求记录每条评论的提交时间、IP 大致归属地与浏览器/设备；
+        // 前端支持表情插入与回复。服务不可用时评论区组件自动降级到 giscus（GitHub Discussions）。
         // 浏览量：Vercount 公共计数器（免费、免注册），失败时回退 /views.json 基线。
-        // 两者都不依赖 WorkBuddy 云服务积分；visitor 控制是否显示访问量。
         commentConfig: {
+            apiBase: "https://pxdks-blog-comments.app.workbuddy.host/?sharecode=MGQVGSAZ65",
             visitor: true,
         },
         // 默认值是 true 。设置为 false 来禁用所有页面的 下一篇 链接
@@ -231,4 +243,20 @@ module.exports = {
         // live2d SDK 静态注入 enhanceApp，构建期在 Node 里求值必定抛出
         // "window is not defined"，导致 build / deploy 失败，故移除。
     ],
+
+    // 本地 dev 服务器：让 .vuepress/public 下的静态资源带 CORS 头。
+    // giscus iframe 以 crossorigin=anonymous 加载自定义主题 CSS（/giscus-theme-*.css），
+    // 而 VuePress 默认把 public 静态目录挂在 headers 中间件之前，响应里没有
+    // Access-Control-Allow-Origin，主题会加载失败；这里覆盖 before 钩子补上 CORS 头。
+    // （线上 GitHub Pages 本身会返回 Access-Control-Allow-Origin: *，无需处理）
+    devServer: {
+        before(app) {
+            const path = require("path");
+            app.use((req, res, next) => {
+                res.setHeader("Access-Control-Allow-Origin", "*");
+                next();
+            });
+            app.use(require("express").static(path.resolve(__dirname, "public")));
+        },
+    },
 };

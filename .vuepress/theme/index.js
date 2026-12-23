@@ -24,7 +24,7 @@ module.exports = (options, ctx) => ({
     // 这里不再注入插件自带的吃豆人加载页（省掉一份无用的全局样式）
     '@vuepress-reco/pagation',
     // 不再注册 @vuepress-reco/comments：它会引入 Valine（依赖已停服的 LeanCloud）。
-    // Comments / AccessNumber 已由 enhanceApp.js 用 giscus 与 Vercount 组件覆盖注册。
+    // Comments / AccessNumber 已由 enhanceApp.js 用自建评论区（失败时自动降级 giscus）与 Vercount 组件覆盖注册。
     '@vuepress/active-header-links',
     ['@vuepress/medium-zoom', {
       selector: '.theme-reco-content :not(a) > img'
