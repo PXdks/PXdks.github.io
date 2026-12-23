@@ -4,22 +4,21 @@
 
 <script>
 /**
- * 文章访问量。
+ * 访问量（第三方：Vercount 公共计数器）。
  *
- * 打开页面时调用评论服务的 /api/community/view：服务端按「页面 + 本机访客 ID + 自然日」
- * 去重后累加并返回最新读数，同一访客同一天刷新不会重复计数。
- * 页脚里的站点总访问量只读取、不累加；只有打开首页时才会给 "/" 计数。
- * 服务不可用时降级为 /views.json 里的历史基线，至少保留迁移前的读数。
+ * - 页头（idVal = 页面 path）显示本页阅读量 page_pv
+ * - 页脚（idVal = "/"）显示全站访问量 site_pv
+ * - 打开/切换页面时上报一次浏览并取回读数，同一页面两个读数共用一次请求
+ * - 计数器不可用时回退到 /views.json 的历史基线，不会显示空白
  */
-import { fetchViews, recordView, loadViewBaseline } from '@theme/helpers/communityApi'
+import { fetchViewStats, loadViewBaseline } from '@theme/helpers/viewCounter'
 
 export default {
   name: 'AccessNumber',
   props: {
     idVal: { type: String, default: '' },
     numStyle: { type: Object, default: null },
-    flagTitle: { type: String, default: '' },
-    track: { type: Boolean, default: true }
+    flagTitle: { type: String, default: '' }
   },
   data () {
     return { count: null }
@@ -27,10 +26,6 @@ export default {
   computed: {
     display () {
       return this.count === null ? '…' : String(this.count)
-    },
-    apiBase () {
-      const cc = this.$themeConfig && this.$themeConfig.commentConfig
-      return (cc && cc.apiBase) || ''
     }
   },
   mounted () {
@@ -43,24 +38,17 @@ export default {
   methods: {
     async load () {
       const key = this.idVal || '/'
-      const currentPath = (this.$route && this.$route.path) || '/'
-      const shouldTrack = this.track && (key !== '/' || currentPath === '/')
-      const signature = `${key}|${shouldTrack ? 'track' : 'read'}`
-      if (signature === this.lastSignature) return
-      this.lastSignature = signature
       const token = (this.loadToken = (this.loadToken || 0) + 1)
 
-      try {
-        const data = shouldTrack
-          ? await recordView(this.apiBase, key)
-          : await fetchViews(this.apiBase, key)
-        if (token !== this.loadToken) return
-        this.count = Number(data && data.views) || 0
-      } catch (error) {
-        const baseline = await loadViewBaseline()
-        if (token !== this.loadToken) return
-        this.count = (baseline && baseline.views && baseline.views[key]) || 0
-      }
+      const [stats, baseline] = await Promise.all([fetchViewStats(), loadViewBaseline()])
+      if (token !== this.loadToken) return
+      const views = (baseline && baseline.views) || {}
+      // 历史读数（LeanCloud 迁移的 /views.json 基线）+ Vercount 新计数，保持数字连续
+      const baseCount = key === '/'
+        ? Object.values(views).reduce((sum, n) => sum + Number(n || 0), 0)
+        : (Number(views[key]) || 0)
+      const liveCount = stats ? (key === '/' ? stats.site_pv : stats.page_pv) : 0
+      this.count = baseCount + liveCount
     }
   }
 }

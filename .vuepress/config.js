@@ -33,12 +33,11 @@ module.exports = {
       colorName4: '#FF8C00' // 暗橙
     },
         type: "blog",
-        // 评论与浏览量由自建服务（server/）提供：
-        // 历史评论已从 LeanCloud 备份迁移到服务端 seed，不再依赖 LeanCloud / giscus。
-        // visitor 控制是否显示文章访问量；apiBase 为评论服务地址（分享链接带 sharecode）。
+        // 评论：giscus（GitHub Discussions），数据存在本仓库 Discussions，历史评论已迁移。
+        // 浏览量：Vercount 公共计数器（免费、免注册），失败时回退 /views.json 基线。
+        // 两者都不依赖 WorkBuddy 云服务积分；visitor 控制是否显示访问量。
         commentConfig: {
             visitor: true,
-            apiBase: process.env.COMMUNITY_API_BASE || "https://pxdks-blog-comments.app.workbuddy.host/?sharecode=MGQVGSAZ65",
         },
         // 默认值是 true 。设置为 false 来禁用所有页面的 下一篇 链接
         nextLinks: true,
