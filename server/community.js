@@ -67,8 +67,8 @@ function clientIp (req) {
   return normalizeIp(forwarded || real || req.socket.remoteAddress || '')
 }
 
-function publicComment (c) {
-  return {
+function publicComment (c, likeInfo) {
+  const item = {
     id: c.id,
     path: c.path,
     nick: c.nick,
@@ -78,6 +78,16 @@ function publicComment (c) {
     device: c.device || '未知设备',
     parentId: c.parentId || null
   }
+  if (likeInfo) {
+    item.likes = Number(likeInfo.counts[c.id] || 0)
+    item.liked = likeInfo.likedSet.has(c.id)
+  }
+  return item
+}
+
+function likerKeyFor (req, ip) {
+  // 点赞去重只按访客 IP 哈希（加固定盐，不落库原始 IP），换浏览器也能取消自己的赞
+  return crypto.createHash('sha256').update('pxdks-cc-like-v1:' + ip).digest('hex')
 }
 
 let lastCleanupDay = 0
@@ -109,11 +119,20 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && url.pathname === '/api/community') {
       const page = url.searchParams.get('path')
       if (!validPath(page)) return send(res, 400, { error: '页面地址无效' })
+      const ip = clientIp(req)
       const { views, comments } = await store.getPage(page)
-      return send(res, 200, { views, comments: comments.map(publicComment) })
+      // 点赞查询失败不影响评论列表返回
+      let likeInfo = null
+      try {
+        const raw = await store.getLikes(page, likerKeyFor(req, ip))
+        likeInfo = { counts: raw.counts, likedSet: new Set(raw.liked) }
+      } catch (e) {
+        console.error('[community] likes read skipped:', e && e.message)
+      }
+      return send(res, 200, { views, comments: comments.map(c => publicComment(c, likeInfo)) })
     }
 
-    if (req.method !== 'POST' || !['/api/community/view', '/api/community/comments'].includes(url.pathname)) {
+    if (req.method !== 'POST' || !['/api/community/view', '/api/community/comments', '/api/community/like'].includes(url.pathname)) {
       return send(res, 404, { error: '接口不存在' })
     }
     if (!(req.headers['content-type'] || '').startsWith('application/json')) {
@@ -141,6 +160,21 @@ const server = http.createServer(async (req, res) => {
         store.cleanupSeen(day).catch(() => {})
       }
       return send(res, 200, { views, counted })
+    }
+
+    // 点赞 / 取消点赞（切换式）
+    if (url.pathname === '/api/community/like') {
+      if (limited('like:' + ip, 30, 60000)) return send(res, 429, { error: '操作过于频繁，请稍后再试' })
+      const commentId = clean(body.commentId, 64)
+      if (!commentId || !/^[a-zA-Z0-9_-]+$/.test(commentId)) {
+        return send(res, 400, { error: '评论标识无效' })
+      }
+      const samePage = await store.listComments(body.path)
+      if (!samePage.some(c => c.id === commentId)) {
+        return send(res, 404, { error: '评论不存在' })
+      }
+      const result = await store.toggleLike(commentId, likerKeyFor(req, ip))
+      return send(res, 200, result)
     }
 
     // 发表评论

@@ -49,6 +49,8 @@ module.exports = {
         // 浏览量：Vercount 公共计数器（免费、免注册），失败时回退 /views.json 基线。
         commentConfig: {
             apiBase: "https://pxdks-blog-comments.app.workbuddy.host/?sharecode=MGQVGSAZ65",
+            // 本地开发时优先连本机新启的 server/community.js（未部署的新接口也能本地完整验证）
+            localApiBase: "http://127.0.0.1:3001",
             visitor: true,
         },
         // 默认值是 true 。设置为 false 来禁用所有页面的 下一篇 链接

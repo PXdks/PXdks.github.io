@@ -102,6 +102,26 @@ async function incrementViews (page) {
   return next
 }
 
+/** 读取某页所有评论的点赞数与当前访客（likerKey）已赞列表。 */
+async function getLikes (page, likerKey) {
+  const data = unwrap(await cloud.database.rpc('get_comment_likes', {
+    p_path: page,
+    p_liker_key: likerKey
+  }), '读取点赞')
+  const counts = data && data.counts && typeof data.counts === 'object' ? data.counts : {}
+  const liked = data && Array.isArray(data.liked) ? data.liked : []
+  return { counts, liked }
+}
+
+/** 切换某条评论的点赞状态（服务端按 likerKey 原子去重），返回 { likes, liked }。 */
+async function toggleLike (commentId, likerKey) {
+  const data = unwrap(await cloud.database.rpc('toggle_comment_like', {
+    p_comment_id: commentId,
+    p_liker_key: likerKey
+  }), '切换点赞')
+  return { likes: Number((data && data.likes) || 0), liked: !!(data && data.liked) }
+}
+
 /** 清理过期去重记录，避免表无限增长；失败不影响主流程。 */
 async function cleanupSeen (day) {
   const result = await cloud.database
@@ -140,5 +160,7 @@ module.exports = {
   markSeen,
   incrementViews,
   cleanupSeen,
-  addComment
+  addComment,
+  getLikes,
+  toggleLike
 }

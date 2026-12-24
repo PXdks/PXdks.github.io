@@ -73,3 +73,11 @@ export function postComment (apiBase, path, { nick, content, parentId }) {
     body: JSON.stringify({ path, nick, content, parentId: parentId || null })
   })
 }
+
+export function toggleCommentLike (apiBase, path, commentId) {
+  return request(apiBase, '/api/community/like', {
+    method: 'POST',
+    body: JSON.stringify({ path, commentId }),
+    timeout: 8000
+  })
+}
