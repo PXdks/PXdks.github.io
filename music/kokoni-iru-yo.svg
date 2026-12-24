@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" width="320" height="320">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7a4558"/>
+      <stop offset="100%" stop-color="#b56c58"/>
+    </linearGradient>
+    <radialGradient id="vg" cx="50%" cy="50%" r="72%">
+      <stop offset="0%" stop-color="#000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0.42"/>
+    </radialGradient>
+    <linearGradient id="fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#000" stop-opacity="0.28"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" fill="url(#bg)"/>
+  <g fill="none" stroke="#fff" stroke-opacity="0.13" stroke-width="1.2">
+    <circle cx="160" cy="112" r="74"/>
+    <circle cx="160" cy="112" r="58"/>
+    <circle cx="160" cy="112" r="42"/>
+  </g>
+  <circle cx="160" cy="112" r="26" fill="#fff" fill-opacity="0.06"/>
+  <circle cx="160" cy="112" r="5" fill="#fff" fill-opacity="0.3"/>
+  <rect width="320" height="320" fill="url(#vg)"/>
+  <rect y="180" width="320" height="140" fill="url(#fade)"/>
+  <text x="160" y="246" text-anchor="middle" fill="#fff" fill-opacity="0.97"
+        font-family="'PingFang SC','Microsoft YaHei','Hiragino Sans GB','Noto Sans CJK SC',sans-serif"
+        font-size="46" font-weight="700" letter-spacing="3">ここにいるよ</text>
+  <text x="160" y="282" text-anchor="middle" fill="#fff" fill-opacity="0.7"
+        font-family="'PingFang SC','Microsoft YaHei','Hiragino Sans GB','Noto Sans CJK SC',sans-serif"
+        font-size="18" letter-spacing="2">SoulJa · 青山テルマ</text>
+</svg>

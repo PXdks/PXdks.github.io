@@ -1,0 +1,467 @@
+/*! 博客自定义 giscus 主题（由 .shots/gen-giscus-theme.js 生成，覆盖层在 .shots/giscus-overrides.css）
+ * 基础变量来自 giscus 官方内置主题，基于 GitHub Primer 变量，MIT License：
+ * Copyright (c) 2018 GitHub Inc. — https://github.com/primer/primitives/blob/main/LICENSE
+ */
+/*! MIT License
+ * Copyright (c) 2018 GitHub Inc.
+ * https://github.com/primer/primitives/blob/main/LICENSE
+ */main{--color-prettylights-syntax-comment:#8b949e;--color-prettylights-syntax-constant:#79c0ff;--color-prettylights-syntax-entity:#d2a8ff;--color-prettylights-syntax-storage-modifier-import:#c9d1d9;--color-prettylights-syntax-entity-tag:#7ee787;--color-prettylights-syntax-keyword:#ff7b72;--color-prettylights-syntax-string:#a5d6ff;--color-prettylights-syntax-variable:#ffa657;--color-prettylights-syntax-brackethighlighter-unmatched:#f85149;--color-prettylights-syntax-invalid-illegal-text:#f0f6fc;--color-prettylights-syntax-invalid-illegal-bg:#8e1519;--color-prettylights-syntax-carriage-return-text:#f0f6fc;--color-prettylights-syntax-carriage-return-bg:#b62324;--color-prettylights-syntax-string-regexp:#7ee787;--color-prettylights-syntax-markup-list:#f2cc60;--color-prettylights-syntax-markup-heading:#1f6feb;--color-prettylights-syntax-markup-italic:#c9d1d9;--color-prettylights-syntax-markup-bold:#c9d1d9;--color-prettylights-syntax-markup-deleted-text:#ffdcd7;--color-prettylights-syntax-markup-deleted-bg:#67060c;--color-prettylights-syntax-markup-inserted-text:#aff5b4;--color-prettylights-syntax-markup-inserted-bg:#033a16;--color-prettylights-syntax-markup-changed-text:#ffdfb6;--color-prettylights-syntax-markup-changed-bg:#5a1e02;--color-prettylights-syntax-markup-ignored-text:#c9d1d9;--color-prettylights-syntax-markup-ignored-bg:#1158c7;--color-prettylights-syntax-meta-diff-range:#d2a8ff;--color-prettylights-syntax-brackethighlighter-angle:#8b949e;--color-prettylights-syntax-sublimelinter-gutter-mark:#484f58;--color-prettylights-syntax-constant-other-reference-link:#a5d6ff;--color-btn-text:#c9d1d9;--color-btn-bg:#21262d;--color-btn-border:#f0f6fc1a;--color-btn-shadow:0 0 #0000;--color-btn-inset-shadow:0 0 #0000;--color-btn-hover-bg:#30363d;--color-btn-hover-border:#8b949e;--color-btn-active-bg:#282e33;--color-btn-active-border:#6e7681;--color-btn-selected-bg:#161b22;--color-btn-primary-text:#fff;--color-btn-primary-bg:#238636;--color-btn-primary-border:#f0f6fc1a;--color-btn-primary-shadow:0 0 #0000;--color-btn-primary-inset-shadow:0 0 #0000;--color-btn-primary-hover-bg:#2ea043;--color-btn-primary-hover-border:#f0f6fc1a;--color-btn-primary-selected-bg:#238636;--color-btn-primary-selected-shadow:0 0 #0000;--color-btn-primary-disabled-text:#ffffff80;--color-btn-primary-disabled-bg:#23863699;--color-btn-primary-disabled-border:#f0f6fc1a;--color-action-list-item-default-hover-bg:#b1bac41f;--color-segmented-control-bg:#6e76811a;--color-segmented-control-button-bg:#0d1117;--color-segmented-control-button-selected-border:#6e7681;--color-fg-default:#e6edf3;--color-fg-muted:#7d8590;--color-fg-subtle:#6e7681;--color-canvas-default:#0d1117;--color-canvas-overlay:#161b22;--color-canvas-inset:#010409;--color-canvas-subtle:#161b22;--color-border-default:#30363d;--color-border-muted:#21262d;--color-neutral-muted:#6e768166;--color-accent-fg:#2f81f7;--color-accent-emphasis:#1f6feb;--color-accent-muted:#388bfd66;--color-accent-subtle:#388bfd1a;--color-success-fg:#3fb950;--color-attention-fg:#d29922;--color-attention-muted:#bb800966;--color-attention-subtle:#bb800926;--color-danger-fg:#f85149;--color-danger-muted:#f8514966;--color-danger-subtle:#f851491a;--color-primer-shadow-inset:0 0 #0000;--color-scale-gray-7:#21262d;--color-scale-blue-8:#0c2d6b;
+
+  /*! Extensions from @primer/css/alerts/flash.scss */--color-social-reaction-bg-hover:var(--color-scale-gray-7);--color-social-reaction-bg-reacted-hover:var(--color-scale-blue-8)}main .pagination-loader-container{background-image:url(https://github.com/images/modules/pulls/progressive-disclosure-line-dark.svg)}main .gsc-loading-image{background-image:url(https://github.githubassets.com/images/mona-loading-dark.gif)}
+
+/* ===== 站点变量覆盖 ===== */
+main{
+--color-canvas-default:#1b2b2f;
+--color-canvas-subtle:#152226;
+--color-canvas-inset:#101b1e;
+--color-canvas-overlay:#1d2e32;
+--color-fg-default:#dcebe5;
+--color-fg-muted:#9cb2a9;
+--color-fg-subtle:#7b9189;
+--color-border-default:rgba(173,204,191,.18);
+--color-border-muted:rgba(173,204,191,.10);
+--color-accent-fg:#77c8b5;
+--color-accent-emphasis:#4fae97;
+--color-accent-muted:rgba(119,200,181,.34);
+--color-accent-subtle:rgba(119,200,181,.11);
+--color-btn-text:#dcebe5;
+--color-btn-bg:#203135;
+--color-btn-hover-bg:#273b40;
+--color-btn-active-bg:#2c4247;
+--color-btn-border:rgba(173,204,191,.18);
+--color-btn-hover-border:rgba(119,200,181,.4);
+--color-btn-primary-text:#ffffff;
+--color-btn-primary-bg:#2f9075;
+--color-btn-primary-hover-bg:#37a185;
+--color-btn-primary-selected-bg:#28816a;
+--color-btn-primary-border:rgba(119,200,181,.4);
+--color-social-reaction-bg-hover:#24363a;
+--color-neutral-muted:rgba(173,204,191,.10);
+--blog-gc-primary-grad:linear-gradient(135deg,#2f9075,#45a98d);
+--blog-gc-primary-shadow:0 8px 18px -10px rgba(0,0,0,.6);
+--blog-gc-primary-shadow-hover:0 10px 22px -10px rgba(0,0,0,.75);
+}
+
+/* ===== 覆盖层样式 ===== */
+/* ============================================================
+ * 博客自定义 giscus 主题 · 覆盖层（浅色 / 深色共用，变量来自主题文件）
+ * 设计语言：与站点一致的纸感浅底 / 深青底、绿色主色、圆角卡片
+ * ============================================================ */
+
+html, body {
+  background: transparent !important;
+}
+
+main {
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* 顶层「表情反应」行与自带计数：外层卡片已有标题与条数，这里只保留排序切换 */
+.gsc-main > .gsc-reactions {
+  display: none !important;
+}
+.gsc-comments > .gsc-header {
+  justify-content: flex-end;
+  padding-bottom: .1rem;
+}
+.gsc-left-header {
+  display: none !important;
+}
+.gsc-comments {
+  gap: 1rem !important;
+}
+.gsc-main {
+  gap: 1.1rem !important;
+}
+
+/* 排序切换：小胶囊分段控件 */
+.gsc-right-header .BtnGroup {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: 999px;
+  background: var(--color-canvas-subtle);
+}
+.gsc-right-header .BtnGroup-item {
+  border: none !important;
+  border-radius: 999px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-fg-muted) !important;
+  font-size: .76rem;
+  font-weight: 500;
+  line-height: 1.5;
+  padding: 3px 11px !important;
+  transition: color .18s ease, background-color .18s ease;
+}
+.gsc-right-header .BtnGroup-item:hover {
+  color: var(--color-accent-fg) !important;
+}
+.gsc-right-header .BtnGroup-item--selected {
+  background: var(--color-canvas-default) !important;
+  color: var(--color-accent-fg) !important;
+  font-weight: 600;
+  box-shadow: 0 1px 4px rgba(16, 40, 28, .14) !important;
+}
+
+/* ---------- 评论输入框 ---------- */
+.gsc-comment-box {
+  border-radius: 14px !important;
+  border-color: var(--color-border-default) !important;
+  background: var(--color-canvas-default) !important;
+  overflow: hidden;
+  box-shadow: 0 10px 28px -22px rgba(16, 40, 28, .45);
+}
+.gsc-comment-box-tabs {
+  border-bottom-color: var(--color-border-muted) !important;
+  border-radius: 0 !important;
+  background: var(--color-canvas-subtle) !important;
+  padding-top: .45rem;
+}
+.gsc-comment-box-tabs button {
+  margin-bottom: -1px;
+  border: 1px solid transparent !important;
+  border-radius: 10px 10px 0 0 !important;
+  background: transparent !important;
+  color: var(--color-fg-muted) !important;
+  font-size: .8rem;
+  font-weight: 500;
+  letter-spacing: .02em;
+}
+.gsc-comment-box-tabs button.color-bg-canvas {
+  border-color: var(--color-border-muted) !important;
+  border-bottom-color: var(--color-canvas-default) !important;
+  background: var(--color-canvas-default) !important;
+  color: var(--color-accent-fg) !important;
+  font-weight: 600;
+}
+.gsc-comment-box-md-toolbar {
+  margin-top: .45rem;
+}
+.gsc-toolbar-item {
+  border-radius: 7px;
+  transition: background-color .18s ease, color .18s ease;
+}
+.gsc-toolbar-item:hover {
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-fg);
+}
+.gsc-comment-box-main {
+  margin: .75rem .75rem .5rem !important;
+}
+.gsc-comment-box-write {
+  border-radius: 12px !important;
+  overflow: hidden;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+.gsc-comment-box-write:focus-within {
+  border-color: var(--color-accent-emphasis) !important;
+  box-shadow: 0 0 0 3px var(--color-accent-subtle) !important;
+}
+.gsc-comment-box-textarea {
+  min-height: 96px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-fg-default) !important;
+  font-size: .92rem !important;
+  line-height: 1.75 !important;
+  padding: .75rem .9rem !important;
+}
+.gsc-comment-box-textarea::placeholder {
+  color: var(--color-fg-subtle) !important;
+}
+.gsc-comment-box-textarea-extras {
+  border: none !important;
+  background: transparent !important;
+  padding: .35rem .6rem .45rem !important;
+}
+.gsc-comment-box-markdown-hint {
+  color: var(--color-fg-subtle) !important;
+  opacity: .85;
+}
+.gsc-comment-box-bottom {
+  margin: .15rem .75rem .75rem !important;
+}
+.gsc-comment-box-buttons .btn,
+a.btn.btn-primary {
+  border: 1px solid transparent !important;
+  border-radius: 999px !important;
+  background-color: transparent !important;
+  background-image: var(--blog-gc-primary-grad) !important;
+  color: var(--color-btn-primary-text) !important;
+  box-shadow: var(--blog-gc-primary-shadow) !important;
+  font-size: .82rem;
+  font-weight: 600;
+  padding: 7px 16px !important;
+  text-decoration: none !important;
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.gsc-comment-box-buttons .btn:hover,
+a.btn.btn-primary:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+  box-shadow: var(--blog-gc-primary-shadow-hover) !important;
+}
+
+/* ---------- 评论卡片 ---------- */
+.gsc-timeline {
+  gap: .9rem !important;
+}
+.gsc-comment > .color-bg-primary {
+  border-color: var(--color-border-default) !important;
+  border-radius: 14px !important;
+  box-shadow: 0 1px 2px rgba(16, 40, 28, .03), 0 14px 30px -24px rgba(16, 40, 28, .35);
+  overflow: hidden;
+  transition: border-color .22s ease, box-shadow .22s ease;
+}
+.gsc-comment > .color-bg-primary:hover {
+  border-color: var(--color-accent-muted) !important;
+  box-shadow: 0 1px 2px rgba(16, 40, 28, .04), 0 18px 34px -24px rgba(16, 40, 28, .42);
+}
+.gsc-comment-header {
+  gap: .55rem !important;
+  padding: .85rem 1rem .2rem !important;
+}
+.gsc-comment-author {
+  gap: .55rem !important;
+}
+.gsc-comment-author-avatar img {
+  width: 34px !important;
+  height: 34px !important;
+  margin-right: 0 !important;
+  border-radius: 50% !important;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--color-canvas-default), 0 0 0 3px var(--color-accent-muted);
+}
+.gsc-comment-author .link-primary {
+  font-size: .92rem;
+  font-weight: 650 !important;
+  letter-spacing: .01em;
+}
+
+/* 时间：胶囊 + 时钟图标（悬停可看完整日期时间） */
+.gsc-comment-header a.link-secondary,
+.gsc-reply-header a.link-secondary {
+  text-decoration: none !important;
+}
+.gsc-comment-header time,
+.gsc-reply-header time {
+  display: inline-flex;
+  align-items: center;
+  gap: .28rem;
+  padding: 2px 9px 2px 7px;
+  border: 1px solid var(--color-border-muted);
+  border-radius: 999px;
+  background: var(--color-canvas-subtle);
+  color: var(--color-fg-muted);
+  font-size: .72rem;
+  font-weight: 500;
+  line-height: 1.5;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease;
+}
+.gsc-comment-header time::before,
+.gsc-reply-header time::before {
+  content: "";
+  flex: none;
+  width: 11px;
+  height: 11px;
+  background-color: currentColor;
+  opacity: .8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm7.25-4.75v4.31l3.35 2.01-.77 1.29L5.75 8.5V3.25h1.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8Zm7.25-4.75v4.31l3.35 2.01-.77 1.29L5.75 8.5V3.25h1.5Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* 相对时间后面补上完整日期时间（来自 time 的 title 属性，如“2026年12月21日 GMT+8 22:44”） */
+.gsc-comment-header time::after,
+.gsc-reply-header time::after {
+  content: "· " attr(title);
+  margin-left: .1rem;
+  font-weight: 400;
+  opacity: .8;
+}
+@media (max-width: 560px) {
+  /* 窄屏只显示完整日期时间，避免胶囊过长被裁切 */
+  .gsc-comment-header time,
+  .gsc-reply-header time {
+    font-size: 0;
+    padding: 1px 7px 1px 5px;
+  }
+  .gsc-comment-header time::after,
+  .gsc-reply-header time::after {
+    content: attr(title);
+    margin-left: 0;
+    font-size: .66rem;
+  }
+}
+.gsc-comment-header a.link-secondary:hover time,
+.gsc-reply-header a.link-secondary:hover time {
+  border-color: var(--color-accent-muted);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-fg);
+}
+
+/* 身份徽章（所有者等） */
+.gsc-comment-header .color-box-border-info,
+.gsc-reply-header .color-box-border-info {
+  margin-left: .05rem !important;
+  padding: 1px 8px !important;
+  border-color: var(--color-accent-muted) !important;
+  border-radius: 999px !important;
+  background: var(--color-accent-subtle) !important;
+  color: var(--color-accent-fg) !important;
+  font-size: .68rem !important;
+  font-weight: 600 !important;
+  line-height: 1.5 !important;
+  letter-spacing: .03em;
+}
+
+/* 正文 */
+.gsc-comment-content {
+  padding: .55rem 1rem .9rem !important;
+  color: var(--color-fg-default);
+  font-size: .93rem !important;
+  line-height: 1.8 !important;
+  overflow-wrap: anywhere;
+}
+.gsc-comment-content > :first-child {
+  margin-top: 0 !important;
+}
+.gsc-comment-content > :last-child {
+  margin-bottom: 0 !important;
+}
+.gsc-comment-content p {
+  margin: .45rem 0;
+}
+.gsc-comment-content a {
+  color: var(--color-accent-fg);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.gsc-comment-content strong {
+  font-weight: 650;
+}
+.gsc-comment-content blockquote {
+  margin: .7rem 0;
+  padding: .35rem .9rem;
+  border-left: 3px solid var(--color-accent-muted);
+  border-radius: 0 10px 10px 0;
+  background: var(--color-accent-subtle);
+  color: var(--color-fg-muted);
+}
+.gsc-comment-content code {
+  padding: .08em .4em;
+  border: 1px solid var(--color-border-muted);
+  border-radius: 6px;
+  background: var(--color-canvas-subtle);
+  font-size: .86em;
+}
+.gsc-comment-content pre {
+  padding: .8rem 1rem;
+  border: 1px solid var(--color-border-muted);
+  border-radius: 10px;
+  background: var(--color-canvas-subtle) !important;
+}
+.gsc-comment-content pre code {
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.gsc-comment-content img {
+  border-radius: 10px;
+}
+.gsc-comment-content hr {
+  border-color: var(--color-border-muted);
+}
+
+/* 表情/点赞/回复数 */
+.gsc-comment-footer {
+  margin-bottom: .65rem !important;
+  padding: 0 .85rem;
+  align-items: center;
+}
+.gsc-comment-reactions {
+  gap: .4rem !important;
+  margin-inline-start: .2rem !important;
+}
+.gsc-social-reaction-summary-item {
+  height: 26px;
+  border: 1px solid var(--color-border-muted);
+  background: var(--color-canvas-subtle);
+  color: var(--color-fg-muted);
+  transition: border-color .18s ease, color .18s ease, background-color .18s ease, transform .18s ease;
+}
+.gsc-social-reaction-summary-item:hover:enabled {
+  border-color: var(--color-accent-muted);
+  background: var(--color-accent-subtle);
+  color: var(--color-accent-fg);
+  transform: translateY(-1px);
+}
+.gsc-upvote-button:disabled {
+  padding: 2px 8px !important;
+  border: 1px solid var(--color-border-muted) !important;
+  border-radius: 999px !important;
+  background: var(--color-canvas-subtle) !important;
+  color: var(--color-fg-muted) !important;
+}
+.gsc-comment-replies-count {
+  margin-inline-end: .8rem !important;
+  font-size: .76rem;
+}
+
+/* 回复列表 */
+.gsc-replies {
+  margin: 0 !important;
+  padding: .55rem .15rem .3rem !important;
+  border-top: 1px solid var(--color-border-muted) !important;
+  border-radius: 0 0 14px 14px !important;
+  background: var(--color-canvas-subtle) !important;
+}
+.gsc-reply {
+  padding: .7rem 1rem .55rem !important;
+}
+.gsc-reply + .gsc-reply {
+  border-top: 1px dashed var(--color-border-muted);
+}
+.gsc-tl-line {
+  width: 1.5px !important;
+  background-color: var(--color-border-muted) !important;
+}
+.gsc-reply-header {
+  padding-top: .1rem !important;
+  padding-bottom: .15rem !important;
+}
+.gsc-reply-author-avatar img,
+.gsc-reply-author img {
+  width: 28px !important;
+  height: 28px !important;
+  border-radius: 50% !important;
+  object-fit: cover;
+  box-shadow: 0 0 0 2px var(--color-canvas-subtle), 0 0 0 3px var(--color-accent-muted);
+}
+.gsc-reply-author .link-primary {
+  font-size: .86rem;
+  font-weight: 600 !important;
+}
+.gsc-reply-content {
+  color: var(--color-fg-default);
+  font-size: .88rem !important;
+  line-height: 1.75 !important;
+}
+.gsc-reply-footer {
+  padding-bottom: .1rem;
+}
+.gsc-reply-box {
+  border-top-color: var(--color-border-muted) !important;
+  background: var(--color-canvas-default) !important;
+}
+
+/* 加载与提示 */
+.gsc-loading-text,
+.gsc-error {
+  color: var(--color-fg-muted);
+  font-size: .85rem;
+}
