@@ -1,5 +1,5 @@
 // 评论区轻量富文本渲染：**加粗**、*斜体*、~~删除线~~、`代码`、[文字](https://链接)、
-// 行首 `> 引用`、`- 列表`、`---` 分割线与 emoji。
+// 行首 `> 引用`、`- 列表`、`---` 分割线、``` 多行代码块与 emoji。
 // 所有用户文本均作为 VNode 的字符串子节点传入（由 Vue 自动转义），不使用 innerHTML，
 // 链接协议严格限制 http/https，杜绝 XSS 与 javascript: 链接。
 const EMOJI_SRC = '(?:\\p{Extended_Pictographic}|[\\u2600-\\u27bf])(?:\\uFE0F|\\u200D(?:\\p{Extended_Pictographic}|[\\u2600-\\u27bf]))*(?:\\p{Emoji_Modifier})?'
@@ -12,6 +12,8 @@ const SHORTCODE_MAP = { '[sad]': '😔', '[tear]': '😢' }
 const QUOTE_RE = /^>\s?/
 const LIST_RE = /^\s*-\s+/
 const HR_RE = /^\s*(?:---|\*\*\*)\s*$/
+const FENCE_OPEN_RE = /^```([\w+#.-]{0,24})\s*$/
+const FENCE_CLOSE_RE = /^```\s*$/
 
 function normalizeShortcodes (text) {
   return String(text || '').replace(LEGACY_SHORTCODE, m => SHORTCODE_MAP[m.toLowerCase()] || m)
@@ -67,6 +69,60 @@ function renderLinesWithBreaks (h, lines) {
   return out
 }
 
+function fallbackCopyText (text, cb) {
+  try {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    document.body.removeChild(ta)
+    cb(ok)
+  } catch (e) {
+    cb(false)
+  }
+}
+
+function handleCopyCode (text, btn) {
+  const done = ok => {
+    if (!btn) return
+    btn.textContent = ok ? '已复制 ✓' : '复制失败'
+    if (ok) btn.classList.add('is-copied')
+    setTimeout(() => {
+      btn.textContent = '复制'
+      btn.classList.remove('is-copied')
+    }, 1600)
+  }
+  try {
+    if (typeof navigator !== 'undefined' && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(() => done(true)).catch(() => fallbackCopyText(text, done))
+    } else {
+      fallbackCopyText(text, done)
+    }
+  } catch (e) {
+    done(false)
+  }
+}
+
+function renderCodeBlock (h, lang, codeLines) {
+  const codeText = codeLines.join('\n')
+  return h('div', { class: 'cc-md-codeblock' }, [
+    h('div', { class: 'cc-md-cb-bar' }, [
+      h('span', { class: 'cc-md-cb-lang' }, [lang ? lang : '代码']),
+      h('button', {
+        class: 'cc-md-cb-copy',
+        attrs: { type: 'button', 'aria-label': '复制代码块内容' },
+        on: { click: ev => handleCopyCode(codeText, ev.currentTarget) }
+      }, ['复制'])
+    ]),
+    h('pre', { class: 'cc-md-cb-pre' }, [
+      h('code', { class: 'cc-md-cb-code' }, [codeText])
+    ])
+  ])
+}
+
 export default {
   name: 'CcRichText',
   props: {
@@ -86,6 +142,7 @@ export default {
     let para = null
     let quote = null
     let list = null
+    let codeFence = null
 
     const flushPara = () => {
       if (para && para.length) {
@@ -110,7 +167,22 @@ export default {
     }
 
     lines.forEach((line, idx) => {
-      if (QUOTE_RE.test(line)) {
+      if (codeFence) {
+        if (FENCE_CLOSE_RE.test(line)) {
+          blocks.push(renderCodeBlock(h, codeFence.lang, codeFence.lines))
+          codeFence = null
+        } else {
+          codeFence.lines.push(line)
+        }
+        return
+      }
+      const fenceMatch = FENCE_OPEN_RE.exec(line)
+      if (fenceMatch) {
+        flushPara()
+        flushQuote()
+        flushList()
+        codeFence = { lang: fenceMatch[1] || '', lines: [] }
+      } else if (QUOTE_RE.test(line)) {
         flushPara()
         flushList()
         if (!quote) quote = []
@@ -135,6 +207,7 @@ export default {
     flushPara()
     flushQuote()
     flushList()
+    if (codeFence) blocks.push(renderCodeBlock(h, codeFence.lang, codeFence.lines))
 
     if (!blocks.length) blocks.push('')
     return h(this.tag, { attrs: this.$attrs }, blocks)

@@ -52,7 +52,7 @@
           </div>
         </transition>
 
-        <div class="cc-nick-row">
+        <div class="cc-nick-row" :class="{ 'is-error': nickError }">
           <div class="cc-avatar cc-avatar--preview" :style="avatarStyle(nick || '访')" aria-hidden="true">{{ avatar(nick || '访') }}</div>
           <input
             v-model="nick"
@@ -64,6 +64,9 @@
             aria-label="昵称"
             :disabled="submitting"
           >
+          <button type="button" class="cc-nick-dice" title="随机生成一个昵称" aria-label="随机生成昵称" :disabled="submitting" @click="randomNick">
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M3 2.5h10A1.5 1.5 0 0 1 14.5 4v8a1.5 1.5 0 0 1-1.5 1.5H3A1.5 1.5 0 0 1 1.5 12V4A1.5 1.5 0 0 1 3 2.5Z"/><path fill="currentColor" d="M4.7 4.4a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6.6 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2ZM8 6.8a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm-3.3 2.6a1 1 0 1 0 0 2 1 1 0 0 0 0-2Zm6.6 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+          </button>
           <span class="cc-nick-badge">{{ nick.trim() ? '游客 · 已填写' : '游客身份' }}</span>
         </div>
 
@@ -86,6 +89,7 @@
             aria-label="评论内容"
             :disabled="submitting"
             @keydown="onEditorKeydown"
+            @input="onEditorInput"
           ></textarea>
 
           <div v-if="previewMode" class="cc-preview-pane" aria-label="评论实时预览">
@@ -168,6 +172,9 @@
                     <button type="button" role="menuitem" @click="prefixLines('- ')">
                       <span class="cc-fmt-ico">•</span><span>列表（可切换）</span><kbd>-</kbd>
                     </button>
+                    <button type="button" role="menuitem" @click="insertCodeBlock">
+                      <span class="cc-fmt-ico">&lt;/&gt;</span><span>代码块（多行）</span><kbd>```</kbd>
+                    </button>
                     <button type="button" role="menuitem" @click="insertHr">
                       <span class="cc-fmt-ico">—</span><span>分割线</span><kbd>---</kbd>
                     </button>
@@ -208,9 +215,43 @@
             </div>
           </div>
 
+          <div v-if="mentionOpen && mentionCandidates.length" class="cc-mention-pop" role="listbox" aria-label="提及评论里的用户" @click.stop>
+            <div class="cc-mention-head">
+              <span>提及评论里的人</span>
+              <span class="cc-mention-keys">↑↓ 选择 · Enter 插入 · Esc 关闭</span>
+            </div>
+            <div class="cc-mention-list">
+              <button
+                v-for="(name, mi) in mentionCandidates"
+                :key="'m-' + name"
+                type="button"
+                class="cc-mention-item"
+                :class="{ 'is-active': mi === mentionIndex }"
+                role="option"
+                :aria-selected="mi === mentionIndex ? 'true' : 'false'"
+                @mouseenter="mentionIndex = mi"
+                @click="selectMention(name)"
+              >
+                <span class="cc-mention-av" :style="avatarStyle(name)" aria-hidden="true">{{ avatar(name) }}</span>
+                <span class="cc-mention-name">{{ name }}</span>
+              </button>
+            </div>
+          </div>
+
           <transition name="cc-emoji-fade">
             <div v-if="emojiOpen" class="cc-emoji-panel" role="dialog" aria-label="选择表情" @click.stop>
-              <div class="cc-emoji-tabs" role="tablist">
+              <label class="cc-emoji-search">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" d="M11 6.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Zm-1.1 3.6L13.5 13.5"/></svg>
+                <input
+                  v-model="emojiQuery"
+                  type="text"
+                  maxlength="20"
+                  placeholder="搜索表情：笑、心、火、赞、猫、ok…"
+                  aria-label="搜索表情"
+                >
+                <button v-if="emojiQuery" type="button" class="cc-emoji-search-clear" aria-label="清空表情搜索" @click="emojiQuery = ''">✕</button>
+              </label>
+              <div v-if="!emojiQuery.trim()" class="cc-emoji-tabs" role="tablist">
                 <button
                   v-for="(group, gi) in emojiTabs"
                   :key="group.key"
@@ -222,7 +263,10 @@
                   @click="emojiTab = gi"
                 ><span class="cc-tab-ico" aria-hidden="true">{{ group.icon }}</span>{{ group.label }}</button>
               </div>
-              <div class="cc-emoji-grid" role="tabpanel">
+              <p v-if="emojiQuery.trim()" class="cc-emoji-result-tip">
+                {{ activeEmojis.length ? '找到 ' + activeEmojis.length + ' 个相关表情' : '没有找到相关表情，换个关键词试试' }}
+              </p>
+              <div v-if="activeEmojis.length" class="cc-emoji-grid" role="tabpanel">
                 <button
                   v-for="emoji in activeEmojis"
                   :key="emoji"
@@ -232,7 +276,7 @@
                   @click="insertEmoji(emoji)"
                 >{{ emoji }}</button>
               </div>
-              <p class="cc-emoji-hint">点击插入到光标处 · 常用表情会自动排进「最近」</p>
+              <p class="cc-emoji-hint">点击插入到光标处 · 支持中文关键词搜索 · 常用表情自动排进「最近」</p>
             </div>
           </transition>
         </div>
@@ -261,6 +305,15 @@
           title="只显示站长本人发表的评论"
           @click="onlyAuthor = !onlyAuthor"
         >只看作者</button>
+        <button
+          v-if="myCommentIds.length || onlyMine"
+          type="button"
+          class="cc-author-filter cc-mine-filter"
+          :class="{ 'is-active': onlyMine }"
+          :aria-pressed="onlyMine ? 'true' : 'false'"
+          title="只显示你在本台设备上发表过的评论"
+          @click="onlyMine = !onlyMine"
+        >只看我的</button>
         <div class="cc-sort" role="group" aria-label="评论排序">
           <button
             type="button"
@@ -291,7 +344,7 @@
       </div>
 
       <p v-if="!loading && hasFilter && comments.length" class="cc-filter-summary">
-        筛选出 {{ tree.length }} 条主评论<template v-if="visibleReplyCount"> · {{ visibleReplyCount }} 条回复</template>
+        <template v-if="filterNick">只看「{{ filterNick }}」 · </template>筛选出 {{ tree.length }} 条主评论<template v-if="visibleReplyCount"> · {{ visibleReplyCount }} 条回复</template>
         <button type="button" class="cc-link" @click="clearFilters">清除筛选</button>
       </p>
 
@@ -359,8 +412,18 @@
             <div class="cc-avatar" :style="avatarStyle(item.nick)" aria-hidden="true">{{ avatar(item.nick) }}</div>
             <div class="cc-body">
               <div class="cc-meta">
-                <span class="cc-author">{{ item.nick }}</span>
+                <span
+                  class="cc-author cc-author--filter"
+                  :class="{ 'is-filtering': filterNick === item.nick }"
+                  role="button"
+                  tabindex="0"
+                  :title="'点击只看 ' + item.nick + ' 的发言（再次点击取消）'"
+                  @click="filterByNick(item.nick)"
+                  @keydown.enter="filterByNick(item.nick)"
+                >{{ item.nick }}</span>
                 <span v-if="isAuthor(item.nick)" class="cc-owner">作者</span>
+                <span v-else-if="isMine(item.id)" class="cc-mine-badge" title="你在本台设备上发表的评论">我</span>
+                <span v-if="hotCommentIds.includes(item.id)" class="cc-hot-badge" title="人气热评（点赞数 ≥5 的前 3 条主评论）">🔥 热评</span>
                 <span class="cc-rel" :title="fullTime(item.createdAt)">{{ relativeTime(item.createdAt) }}</span>
                 <div class="cc-meta-actions">
                   <span
@@ -463,8 +526,17 @@
                   <div class="cc-avatar cc-avatar--sm" :style="avatarStyle(reply.nick)" aria-hidden="true">{{ avatar(reply.nick) }}</div>
                   <div class="cc-reply-body">
                     <div class="cc-meta">
-                      <span class="cc-author">{{ reply.nick }}</span>
+                      <span
+                        class="cc-author cc-author--filter"
+                        :class="{ 'is-filtering': filterNick === reply.nick }"
+                        role="button"
+                        tabindex="0"
+                        :title="'点击只看 ' + reply.nick + ' 的发言（再次点击取消）'"
+                        @click="filterByNick(reply.nick)"
+                        @keydown.enter="filterByNick(reply.nick)"
+                      >{{ reply.nick }}</span>
                       <span v-if="isAuthor(reply.nick)" class="cc-owner">作者</span>
+                      <span v-else-if="isMine(reply.id)" class="cc-mine-badge" title="你在本台设备上发表的评论">我</span>
                       <button
                         v-if="reply.replyToNick"
                         type="button"
@@ -577,7 +649,7 @@
 
       <p v-if="!loading && comments.length" class="cc-foot">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm0 5.5a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 7Zm0-3.25a1 1 0 1 1 0 2 1 1 0 0 1 0-2Z"/></svg>
-        归属地为 IP 大致位置，仅供参考 · Ctrl/⌘+Enter 发送 · Esc 取消回复 · 点楼层号复制链接
+        归属地为 IP 大致位置仅供参考 · Ctrl/⌘+Enter 发送 · 点楼层号复制链接
       </p>
     </section>
 
@@ -650,6 +722,158 @@ const RECENT_EMOJI_KEY = 'pxdks-cc-recent-emojis'
 const DEFAULT_RECENT_EMOJIS = ['😄', '👍', '❤️', '🎉', '😂', '🔥', '✨', '🤔', '🙏', '🥰', '💡', '🚀']
 const QUICK_EMOJIS = ['😄', '👍', '🎉']
 const DRAFT_PREFIX = 'pxdks-blog-draft:'
+const MY_COMMENTS_KEY = 'pxdks-cc-my-comments'
+const NICK_POOL = ['晚风', '青柠', '星河', '拾光', '山月', '云间', '听雪', '微光', '木白', '南枝', '半夏', '清野', '眠鹿', '知夏']
+
+// 表情中文 / 拼音 / 英文关键词映射，用于表情面板搜索（按组展开合并，单个表情可命中多组词）
+const EMOJI_KEYWORD_GROUPS = [
+  ['笑 开心 快乐 高兴 微笑 哈哈 嘿嘿 smile happy laugh xiao kaixin', '😀 😄 😁 😊'],
+  ['笑哭 爆笑 眼泪 哈哈哈 太好笑 rofl lol laugh', '😂 🤣'],
+  ['可爱 萌 害羞 脸红包 乖巧 cute love shy', '😊 🥰 ☺️ 🥺'],
+  ['天使 乖巧 纯洁 angel', '😇'],
+  ['微笑 平静 淡定 smile calm', '🙂 😌'],
+  ['眨眼 调皮 俏皮 wink', '😉 😋'],
+  ['爱心 喜欢 心动 爱慕 花痴 love heart xihuan', '😍 🥰 😘'],
+  ['亲亲 飞吻 kiss', '😘'],
+  ['鬼脸 调皮 吐舌 恶搞 silly joke', '😜 🤪'],
+  ['思考 嗯 想 疑惑 疑问 think hmm', '🤔'],
+  ['拥抱 抱抱 hug', '🤗'],
+  ['偷笑 捂嘴 憋笑 oops', '🤭'],
+  ['得意 坏笑 斜眼 smirk', '😏'],
+  ['睡觉 困 晚安 sleep zzz', '😴 😪'],
+  ['流汗 尴尬 汗颜 苦笑 sweat awkward', '😅 😬'],
+  ['哭 大哭 伤心 难过 泪 cry sad ku', '😭 😢'],
+  ['委屈 可怜 求求 pleading', '🥺'],
+  ['生气 怒 火大 angry', '😤 😡'],
+  ['震惊 吓 惊恐 害怕 shock wow', '😱'],
+  ['爆炸 脑子 震惊 mind blown', '🤯'],
+  ['庆祝 派对 狂欢 party', '🥳'],
+  ['星星眼 崇拜 哇 awesome star', '🤩'],
+  ['酷 墨镜 帅 cool', '😎'],
+  ['倒脸 反转 无语 sike', '🙃'],
+  ['敬礼 收到 ok 没问题 salute roger', '🫡 👌'],
+  ['沉默 无语 闭嘴 speechless', '😶'],
+  ['翻白眼 白眼 鄙视 roll eyes', '🙄'],
+  ['赞 好 棒 厉害 顶 不错 thumbs up good zan', '👍'],
+  ['踩 差 不好 thumbs down no', '👎'],
+  ['胜利 耶 剪刀手 victory yeah', '✌️'],
+  ['幸运 祈祷 加油 luck cross', '🤞'],
+  ['摇滚 金属 rock', '🤟'],
+  ['打电话 联系 call', '🤙'],
+  ['鼓掌 鼓掌 掌声 clap', '👏'],
+  ['欢呼 万岁 庆祝 hooray', '🙌'],
+  ['拜托 谢谢 感谢 求 祈祷 thanks please', '🙏'],
+  ['握手 合作 成交 deal', '🤝'],
+  ['加油 强壮 力量 肌肉 strong muscle', '💪'],
+  ['挥手 你好 再见 hi hello bye wave', '👋'],
+  ['比心 爱你 heart finger', '🫶'],
+  ['看 眼睛 围观 look eyes', '👀'],
+  ['写 记录 write', '✍️'],
+  ['张开 拥抱 open', '👐'],
+  ['鞠躬 道歉 拜 bow', '🙇'],
+  ['红 心 爱心 爱情 love red', '❤️ 💕 💞 💓'],
+  ['橙 橙心 orange', '🧡'],
+  ['黄 黄心 yellow', '💛'],
+  ['绿 绿心 green', '💚'],
+  ['蓝 蓝心 blue', '💙'],
+  ['紫 紫心 purple', '💜'],
+  ['黑 黑心 black', '🖤'],
+  ['白 白心 white', '🤍'],
+  ['心碎 伤心 失恋 broken', '💔'],
+  ['满分 一百 100 厉害 perfect', '💯'],
+  ['闪 星光 亮晶晶 魔法 sparkle', '✨'],
+  ['火 热 燃 热门 fire hot huo', '🔥'],
+  ['庆祝 彩带 撒花 恭喜 party congrats', '🎉 🎊'],
+  ['星 星星 star', '⭐ 🌟'],
+  ['彩虹 彩虹屁 rainbow', '🌈'],
+  ['猫 猫咪 cat mao', '🐱'],
+  ['狗 狗狗 dog gou', '🐶'],
+  ['老鼠 mouse', '🐭'],
+  ['仓鼠 hamster', '🐹'],
+  ['兔子 兔兔 rabbit', '🐰'],
+  ['狐狸 fox', '🦊'],
+  ['熊 bear', '🐻'],
+  ['熊猫 panda', '🐼'],
+  ['考拉 koala', '🐨'],
+  ['老虎 tiger', '🐯'],
+  ['狮子 lion', '🦁'],
+  ['青蛙 蛙 frog', '🐸'],
+  ['猴子 monkey', '🐵'],
+  ['企鹅 penguin', '🐧'],
+  ['鸟 bird', '🐦'],
+  ['独角兽 unicorn', '🦄'],
+  ['蜜蜂 bee', '🐝'],
+  ['乌龟 turtle', '🐢'],
+  ['海豚 dolphin', '🐬'],
+  ['鲸鱼 whale', '🐳'],
+  ['樱花 花 春天 sakura flower', '🌸'],
+  ['四叶草 幸运 lucky clover', '🍀'],
+  ['草 叶子 植物 leaf', '🌿 🍃'],
+  ['月亮 晚安 moon', '🌙'],
+  ['太阳 晴天 sun', '☀️'],
+  ['苹果 apple', '🍎'],
+  ['橘子 橙子 orange', '🍊'],
+  ['柠檬 lemon', '🍋'],
+  ['西瓜 watermelon', '🍉'],
+  ['草莓 strawberry', '🍓'],
+  ['葡萄 grape', '🍇'],
+  ['桃子 peach', '🍑'],
+  ['樱桃 cherry', '🍒'],
+  ['汉堡 burger', '🍔'],
+  ['薯条 fries', '🍟'],
+  ['披萨 披萨 pizza', '🍕'],
+  ['热狗 hotdog', '🌭'],
+  ['面条 拉面 noodle', '🍜'],
+  ['米饭 饭 rice', '🍚'],
+  ['寿司 sushi', '🍣'],
+  ['蛋糕 生日 cake', '🍰'],
+  ['甜甜圈 donut', '🍩'],
+  ['饼干 cookie', '🍪'],
+  ['咖啡 美式 coffee', '☕'],
+  ['茶 喝茶 tea', '🍵'],
+  ['奶茶 milktea', '🧋'],
+  ['饮料 可乐 drink', '🥤'],
+  ['啤酒 干杯 喝酒 beer cheers', '🍺 🍻'],
+  ['对 正确 完成 勾 是的 yes ok correct check', '✅'],
+  ['错 错误 叉 no wrong', '❌'],
+  ['警告 注意 warning', '⚠️'],
+  ['问题 疑问 问号 question', '❓'],
+  ['感叹 重要 注意 exclamation', '❗'],
+  ['灯泡 想法 灵感 idea bulb', '💡'],
+  ['图钉 置顶 pin', '📌'],
+  ['书 阅读 book read', '📖'],
+  ['笔记 记录 memo note', '📝'],
+  ['铅笔 编辑 edit pencil', '✏️'],
+  ['对话 评论 留言 comment chat', '💬'],
+  ['火箭 起飞 冲 launch rocket', '🚀'],
+  ['目标 靶心 target goal', '🎯'],
+  ['奖杯 冠军 第一 win trophy', '🏆'],
+  ['礼物 送礼 gift', '🎁'],
+  ['音乐 音符 music', '🎵 🎶'],
+  ['相机 拍照 photo camera', '📷'],
+  ['电脑 显示器 pc computer', '🖥️'],
+  ['手机 phone mobile', '📱'],
+  ['键盘 keyboard', '⌨️'],
+  ['地球 网络 world web', '🌐'],
+  ['锁 安全 lock', '🔒'],
+  ['铃 通知 bell', '🔔']
+]
+
+function buildEmojiKwMap (groups) {
+  const map = {}
+  groups.forEach(g => {
+    g.list.forEach(em => {
+      if (!map[em]) map[em] = (g.label + ' ')
+    })
+  })
+  EMOJI_KEYWORD_GROUPS.forEach(([kw, chars]) => {
+    chars.split(' ').forEach(em => {
+      if (!em) return
+      map[em] = (map[em] || '') + kw.toLowerCase() + ' '
+    })
+  })
+  return map
+}
 
 // 头像配色：按昵称哈希取一组，明暗两套色板通过 CSS 变量切换
 const AVATAR_PALETTES = [
@@ -721,6 +945,15 @@ export default {
       quickEmojis: QUICK_EMOJIS.slice(),
       emojiOpen: false,
       emojiTab: 0,
+      emojiQuery: '',
+      onlyMine: false,
+      myCommentIds: [],
+      nickError: false,
+      filterNick: '',
+      mentionOpen: false,
+      mentionQuery: '',
+      mentionIndex: 0,
+      mentionStart: -1,
       emojiGroups: [
         {
           key: 'face',
@@ -781,7 +1014,30 @@ export default {
       return this.effectiveApiBase || this.apiBase
     },
     hasFilter () {
-      return !!this.searchQuery.trim() || this.onlyAuthor
+      return !!this.searchQuery.trim() || this.onlyAuthor || this.onlyMine || !!this.filterNick
+    },
+    hotCommentIds () {
+      return buildTree(this.comments)
+        .filter(r => (Number(r.likes) || 0) >= 5)
+        .sort((a, b) => (Number(b.likes) || 0) - (Number(a.likes) || 0))
+        .slice(0, 3)
+        .map(r => r.id)
+    },
+    mentionCandidates () {
+      const q = this.mentionQuery.trim().toLowerCase()
+      const selfNick = this.nick.trim()
+      const ordered = this.comments.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      const seen = new Set()
+      const out = []
+      for (let i = 0; i < ordered.length; i++) {
+        const name = String(ordered[i].nick || '').trim()
+        if (!name || name === selfNick || seen.has(name)) continue
+        if (q && name.toLowerCase().indexOf(q) === -1) continue
+        seen.add(name)
+        out.push(name)
+        if (out.length >= 6) break
+      }
+      return out
     },
     emojiTabs () {
       return [{ key: 'recent', icon: '🕒', label: '最近', list: this.recentEmojis }].concat(this.emojiGroups)
@@ -790,7 +1046,7 @@ export default {
       const roots = buildTree(this.comments)
       const q = this.searchQuery.trim().toLowerCase()
       let out = roots
-      if (q || this.onlyAuthor) {
+      if (q || this.onlyAuthor || this.onlyMine || this.filterNick) {
         out = roots
           .map(root => {
             const rootMatch = this.matchesItem(root, q)
@@ -818,6 +1074,16 @@ export default {
       return this.comments.filter(c => c.parentId).length
     },
     activeEmojis () {
+      const q = this.emojiQuery.trim().toLowerCase()
+      if (q) {
+        const all = []
+        const seen = new Set()
+        this.emojiGroups.forEach(g => g.list.forEach(em => {
+          if (!seen.has(em)) { seen.add(em); all.push(em) }
+        }))
+        const kwMap = this._emojiKwMap || {}
+        return all.filter(em => em.toLowerCase() === q || (kwMap[em] && kwMap[em].indexOf(q) !== -1)).slice(0, 72)
+      }
       const group = this.emojiTabs[this.emojiTab] || this.emojiTabs[0]
       return group ? group.list : []
     },
@@ -830,7 +1096,13 @@ export default {
       return rootsWithReplies.length > 0 && rootsWithReplies.every(r => this.closedThreads.includes(r.id))
     }
   },
+  created () {
+    this._emojiKwMap = buildEmojiKwMap(this.emojiGroups)
+  },
   watch: {
+    nick (val) {
+      if (this.nickError && val.trim()) this.nickError = false
+    },
     '$route.path' (to, from) {
       if (to !== from) {
         if (this.content.trim()) this.saveDraftNow(from)
@@ -838,11 +1110,15 @@ export default {
       }
     },
     content () {
+      this.$nextTick(() => this.autoGrowEditor())
       if (this.suppressDraft) return
       this.draftNotice = false
       this.draftSaved = false
       clearTimeout(this.draftTimer)
       this.draftTimer = setTimeout(() => this.saveDraftNow(), 350)
+    },
+    previewMode (val) {
+      if (!val) this.$nextTick(() => this.autoGrowEditor())
     },
     isShowComments (val) {
       if (val && !this.loaded) this.loadComments()
@@ -853,10 +1129,13 @@ export default {
       this.nick = localStorage.getItem(NICK_KEY) || ''
       const savedRecent = JSON.parse(localStorage.getItem(RECENT_EMOJI_KEY) || 'null')
       if (Array.isArray(savedRecent) && savedRecent.length) this.recentEmojis = savedRecent.slice(0, 18)
+      const savedMine = JSON.parse(localStorage.getItem(MY_COMMENTS_KEY) || '[]')
+      if (Array.isArray(savedMine)) this.myCommentIds = savedMine.filter(id => typeof id === 'string' && id)
     } catch (error) {
       this.nick = this.nick || ''
     }
     this.restoreDraft()
+    this.$nextTick(() => this.autoGrowEditor())
     document.addEventListener('click', this.handleDocClick)
     document.addEventListener('keydown', this.handleDocKeydown)
     window.addEventListener('hashchange', this.checkHashAnchor)
@@ -883,10 +1162,12 @@ export default {
         if (!target.closest('.cc-emoji-panel') && !target.closest('.cc-emoji-toggle') && !target.closest('.cc-quick-emo')) this.emojiOpen = false
         if (!target.closest('.cc-format-wrap')) this.formatOpen = false
         if (!target.closest('.cc-more-wrap')) this.menuFor = ''
+        if (!target.closest('.cc-mention-pop') && !target.closest('.cc-content')) this.mentionOpen = false
       }
     },
     handleDocKeydown (e) {
       if (e.key !== 'Escape') return
+      this.mentionOpen = false
       this.emojiOpen = false
       this.formatOpen = false
       this.menuFor = ''
@@ -995,8 +1276,13 @@ export default {
       this.menuFor = this.menuFor === id ? '' : id
       this.formatOpen = false
     },
+    isMine (id) {
+      return !!id && this.myCommentIds.includes(id)
+    },
     matchesItem (item, q) {
       if (this.onlyAuthor && !this.isAuthor(item.nick)) return false
+      if (this.onlyMine && !this.isMine(item.id)) return false
+      if (this.filterNick && String(item.nick || '').trim() !== this.filterNick) return false
       if (q) {
         const hay = (String(item.nick || '') + ' ' + String(item.content || '')).toLowerCase()
         if (!hay.includes(q)) return false
@@ -1006,6 +1292,104 @@ export default {
     clearFilters () {
       this.searchQuery = ''
       this.onlyAuthor = false
+      this.onlyMine = false
+      this.filterNick = ''
+    },
+    filterByNick (nick) {
+      const name = String(nick || '').trim()
+      if (!name) return
+      this.filterNick = this.filterNick === name ? '' : name
+      this.menuFor = ''
+      this.$nextTick(() => this.updateFloatBar())
+    },
+    autoGrowEditor () {
+      const el = this.$refs.editor
+      if (!el || this.previewMode) return
+      try {
+        el.style.height = 'auto'
+        const h = Math.min(Math.max(el.scrollHeight || 92, 92), 340)
+        el.style.height = h + 'px'
+      } catch (e) {}
+    },
+    onEditorInput () {
+      this.updateMentionState()
+    },
+    updateMentionState () {
+      const editor = this.$refs.editor
+      if (!editor || this.previewMode) {
+        this.mentionOpen = false
+        return
+      }
+      const caret = editor.selectionStart
+      const before = (this.content || '').slice(0, caret)
+      const atIdx = before.lastIndexOf('@')
+      if (atIdx < 0 || (atIdx > 0 && /[a-zA-Z0-9_.-]/.test(before[atIdx - 1]))) {
+        // 邮箱等英文单词内部的 @ 不触发；中文、空白、标点或行首后的 @ 正常触发
+        this.mentionOpen = false
+        return
+      }
+      const partial = before.slice(atIdx + 1)
+      if (/\s/.test(partial) || partial.length > 16) {
+        this.mentionOpen = false
+        return
+      }
+      this.mentionStart = atIdx
+      this.mentionQuery = partial
+      if (!this.mentionOpen || this.mentionIndex >= this.mentionCandidates.length) this.mentionIndex = 0
+      this.mentionOpen = true
+    },
+    selectMention (name) {
+      if (!name) return
+      const editor = this.$refs.editor
+      const content = this.content || ''
+      const end = editor && typeof editor.selectionStart === 'number' ? editor.selectionStart : content.length
+      const start = this.mentionStart >= 0 && this.mentionStart < end ? this.mentionStart : Math.max(0, end - 1)
+      const insert = '@' + name + ' '
+      this.content = content.slice(0, start) + insert + content.slice(end)
+      this.mentionOpen = false
+      this.mentionQuery = ''
+      this.mentionStart = -1
+      this.$nextTick(() => {
+        if (!editor) return
+        editor.focus()
+        const pos = start + insert.length
+        try { editor.setSelectionRange(pos, pos) } catch (e) {}
+      })
+    },
+    randomNick () {
+      const pool = NICK_POOL.filter(n => !this.nick || this.nick.indexOf(n) !== 0)
+      const base = (pool.length ? pool : NICK_POOL)[Math.floor(Math.random() * (pool.length || NICK_POOL.length))]
+      this.nick = base + String(Math.floor(10 + Math.random() * 89))
+      this.nickError = false
+      this.formError = ''
+    },
+    insertCodeBlock () {
+      this.formatOpen = false
+      if (this.previewMode) this.previewMode = false
+      const content = this.content || ''
+      const editor = this.$refs.editor
+      const start = editor && typeof editor.selectionStart === 'number' ? Math.min(editor.selectionStart, content.length) : content.length
+      const end = editor && typeof editor.selectionEnd === 'number' ? Math.min(editor.selectionEnd, content.length) : content.length
+      const selected = content.slice(start, end) || '在这里粘贴代码'
+      const beforePad = start > 0 && !content.slice(0, start).endsWith('\n') ? '\n\n' : ''
+      const afterPad = end < content.length && !content.slice(end).startsWith('\n') ? '\n\n' : '\n'
+      const open = beforePad + '```\n'
+      const close = '\n```' + afterPad
+      const insert = open + selected + close
+      if (content.length - (end - start) + insert.length > 2000) {
+        this.formError = '评论内容请控制在 2000 字以内'
+        return
+      }
+      this.formError = ''
+      this.content = content.slice(0, start) + insert + content.slice(end)
+      this.$nextTick(() => {
+        if (!editor) return
+        editor.focus()
+        try {
+          const innerStart = start + open.length
+          editor.setSelectionRange(innerStart, innerStart + selected.length)
+        } catch (e) {}
+      })
     },
     dismissFloatBar () {
       this.floatBarDismissed = true
@@ -1065,6 +1449,7 @@ export default {
     toggleEmoji () {
       this.emojiOpen = !this.emojiOpen
       if (this.emojiOpen) {
+        this.emojiQuery = ''
         this.formatOpen = false
         this.menuFor = ''
         if (this.previewMode) this.previewMode = false
@@ -1295,6 +1680,28 @@ export default {
     onEditorKeydown (e) {
       const mod = e.ctrlKey || e.metaKey
       const key = String(e.key || '').toLowerCase()
+      if (this.mentionOpen && this.mentionCandidates.length) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          this.mentionIndex = (this.mentionIndex + 1) % this.mentionCandidates.length
+          return
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          this.mentionIndex = (this.mentionIndex - 1 + this.mentionCandidates.length) % this.mentionCandidates.length
+          return
+        }
+        if ((e.key === 'Enter' && !mod) || e.key === 'Tab') {
+          e.preventDefault()
+          this.selectMention(this.mentionCandidates[this.mentionIndex] || this.mentionCandidates[0])
+          return
+        }
+      }
+      if (e.key === 'Escape' && this.mentionOpen) {
+        e.preventDefault()
+        this.mentionOpen = false
+        return
+      }
       if (e.key === 'Escape') {
         if (this.emojiOpen) this.emojiOpen = false
         else if (this.formatOpen) this.formatOpen = false
@@ -1381,6 +1788,7 @@ export default {
       this.emojiOpen = false
       this.formatOpen = false
       this.menuFor = ''
+      this.mentionOpen = false
       this.previewMode = false
       this.expandedIds = []
       this.openThreads = []
@@ -1505,9 +1913,13 @@ export default {
       const nick = this.nick.trim()
       const content = this.content.trim()
       if (!nick) {
-        this.formError = '请先填写昵称'
+        this.nickError = true
+        this.formError = '请先填写昵称（也可以点昵称旁的骰子随机生成）'
+        const nickInput = this.$el && this.$el.querySelector('.cc-nick')
+        if (nickInput && nickInput.focus) nickInput.focus()
         return
       }
+      this.nickError = false
       if (!content) {
         this.formError = '评论内容不能为空'
         return
@@ -1531,6 +1943,8 @@ export default {
           liked: !!data.comment.liked
         })
         this.comments = this.comments.concat(saved)
+        this.myCommentIds = [saved.id].concat(this.myCommentIds.filter(id => id !== saved.id)).slice(0, 300)
+        try { localStorage.setItem(MY_COMMENTS_KEY, JSON.stringify(this.myCommentIds)) } catch (e) {}
         this.suppressDraft = true
         this.content = ''
         this.draftNotice = false
@@ -1539,6 +1953,7 @@ export default {
         try { localStorage.removeItem(this.draftKey(this.pagePath)) } catch (e) {}
         this.replyTo = null
         this.emojiOpen = false
+        this.mentionOpen = false
         this.previewMode = false
         this.newId = data.comment.id
         this.newCommentIds = this.newCommentIds.filter(id => id !== saved.id)
@@ -4114,4 +4529,1202 @@ function buildTree (comments) {
       height 1.85rem
       padding 0 .5rem
       font-size .7rem
+
+/* =====================================================================
+   v9 视觉质感精修（纯样式层）：柔和光晕外壳、统一圆角几何、分段控件、
+   通透三色胶囊、轻盈楼中楼、点赞波纹与手机端两行式工具栏。
+   ===================================================================== */
+.community-comments
+  --cc-soft-grad linear-gradient(180deg, #fbfdfc 0%, #f5faf7 100%)
+  --cc-inset-bg rgba(40, 105, 72, .045)
+  --cc-quote-bg linear-gradient(135deg, rgba(53, 169, 123, .095), rgba(53, 169, 123, .035))
+  --cc-thread-grad linear-gradient(90deg, rgba(53, 157, 119, .055), rgba(53, 157, 119, .018))
+  --cc-time-border rgba(108, 126, 117, .15)
+  --cc-loc-border rgba(33, 126, 88, .15)
+  --cc-dev-border rgba(63, 108, 168, .15)
+
+  /* --- 外壳与头部 --- */
+  .cc-card
+    padding 1.75rem 1.85rem 1.3rem
+    border 1px solid rgba(40, 90, 64, .08)
+    border-radius 24px
+    background radial-gradient(540px 230px at 94% -6%, rgba(67, 184, 131, .13), transparent 70%), radial-gradient(420px 210px at 2% 0%, rgba(67, 184, 131, .08), transparent 72%), #fcfefd
+    box-shadow 0 24px 60px -34px rgba(22, 58, 38, .2), 0 4px 18px -12px rgba(22, 58, 38, .07)
+
+    &::before
+      height 2px
+      background linear-gradient(90deg, transparent, rgba(53, 169, 123, .45) 20%, #35a97b 48%, rgba(76, 192, 142, .45) 80%, transparent)
+
+  .cc-head
+    margin-bottom 1.3rem
+    padding-bottom 1.15rem
+    border-bottom 1px solid rgba(40, 90, 64, .065)
+
+  .cc-head-icon
+    width 2.85rem
+    height 2.85rem
+    border-radius 16px
+    background linear-gradient(135deg, #3fbe8c 0%, #238b5d 60%, #1c7650 100%)
+    box-shadow 0 10px 22px -8px rgba(32, 140, 93, .42), inset 0 1px 0 rgba(255, 255, 255, .32), 0 0 0 4px rgba(53, 169, 123, .07)
+
+    svg
+      width 1.45rem
+      height 1.45rem
+
+  .cc-title
+    font-size 1.24rem
+    letter-spacing .015em
+
+  .cc-count
+    height 1.55rem
+    border-color rgba(53, 169, 123, .2)
+    background linear-gradient(135deg, rgba(53, 169, 123, .13), rgba(53, 169, 123, .055))
+
+  .cc-refresh-btn
+    height 2rem
+    border 1px solid rgba(40, 90, 64, .1)
+    border-radius 999px
+    background rgba(255, 255, 255, .75)
+
+  /* --- 编辑器：柔和内衬、统一方圆形按钮几何 --- */
+  .cc-form
+    padding 1.05rem 1.2rem .95rem
+    border 1px solid rgba(40, 90, 64, .085)
+    border-radius 18px
+    background var(--cc-soft-grad)
+    box-shadow inset 0 1px 0 rgba(255, 255, 255, .85), 0 6px 18px -16px rgba(24, 62, 40, .14)
+
+    &:focus-within
+      border-color rgba(53, 157, 119, .42)
+      box-shadow 0 0 0 4px rgba(53, 157, 119, .08), 0 14px 30px -22px rgba(32, 127, 88, .32)
+
+  .cc-nick-badge
+    display inline-flex
+    align-items center
+    gap .35rem
+
+    &::before
+      content ''
+      width .34rem
+      height .34rem
+      border-radius 50%
+      background #3ab984
+
+  .cc-avatar--preview
+    box-shadow 0 0 0 2px #ffffff, 0 0 0 3px rgba(40, 90, 64, .1)
+
+  .cc-editor-bar
+    margin-top .35rem
+    padding-top .8rem
+    border-top 1px dashed rgba(40, 90, 64, .12)
+
+  .cc-editor-tools,
+  .cc-editor-actions
+    align-items center
+    gap .38rem
+
+  .cc-md-btn,
+  .cc-format-toggle,
+  .cc-emoji-toggle,
+  .cc-quick-emo,
+  .cc-preview-btn,
+  .cc-clear-btn
+    box-sizing border-box
+    height 2rem
+    min-height 2rem
+    border-radius 10px
+
+  .cc-md-btn
+    width 2rem
+    border 1px solid rgba(40, 90, 64, .1)
+    background rgba(255, 255, 255, .85)
+    color #5d7267
+
+    &:hover
+      border-color rgba(53, 157, 119, .35)
+      background #ffffff
+      color var(--cc-accent-text)
+      box-shadow 0 4px 10px -6px rgba(32, 127, 88, .3)
+
+  .cc-format-toggle
+    width auto
+    padding 0 .62rem
+    gap .3rem
+
+  .cc-emoji-toggle
+    border 1px solid rgba(40, 90, 64, .1)
+    background rgba(255, 255, 255, .85)
+
+  .cc-quick-emo
+    width 2rem
+    padding 0
+    border 1px solid transparent
+    background transparent
+    font-size .95rem
+    transition background-color .16s ease, transform .18s ease
+
+    &:hover
+      background rgba(53, 157, 119, .09)
+      transform scale(1.12)
+
+  .cc-preview-btn
+    border 1px solid transparent
+    border-radius 10px
+
+  .cc-clear-btn
+    border-radius 10px
+
+  .cc-submit
+    height 2.15rem
+    min-height 2.15rem
+    padding 0 1.25rem
+    border-radius 999px
+    background linear-gradient(135deg, #3ab984 0%, #1e875a 100%)
+    color #ffffff
+    font-weight 600
+    box-shadow 0 10px 22px -10px rgba(36, 148, 100, .55), inset 0 1px 0 rgba(255, 255, 255, .24)
+
+    &:disabled
+      background rgba(53, 157, 119, .14)
+      color rgba(31, 122, 82, .48)
+      opacity 1
+      box-shadow none
+
+  /* --- 筛选工具条：浅凹槽底 + 一体式分段控件 --- */
+  .cc-toolbar
+    margin-top 1.25rem
+    padding .42rem
+    gap .45rem
+    border 1px solid rgba(40, 90, 64, .065)
+    border-radius 14px
+    background var(--cc-inset-bg)
+    box-shadow none
+
+  .cc-search
+    height 2rem
+    border 1px solid rgba(40, 90, 64, .09)
+    border-radius 10px
+    background var(--cc-field)
+
+    &:focus-within
+      border-color rgba(53, 157, 119, .45)
+      box-shadow 0 0 0 3px rgba(53, 157, 119, .09)
+
+  .cc-author-filter,
+  .cc-goto-compose
+    height 2rem
+    border-radius 10px
+
+  .cc-author-filter
+    border 1px solid rgba(40, 90, 64, .09)
+    background var(--cc-field)
+
+  .cc-goto-compose
+    border 1px solid rgba(53, 157, 119, .14)
+    background var(--cc-accent-soft)
+
+  .cc-toolbar .cc-sort,
+  .cc-sort
+    padding 3px
+    gap 2px
+    border 1px solid rgba(40, 90, 64, .075)
+    border-radius 11px
+    background rgba(30, 80, 55, .055)
+
+  .cc-sort-btn
+    height 1.65rem
+    padding 0 .72rem
+    border-radius 8px
+    font-size .73rem
+    transition color .18s ease, background-color .18s ease, box-shadow .18s ease
+
+  .cc-sort-btn.is-active
+    background var(--cc-field)
+    color var(--cc-accent-text)
+    box-shadow 0 2px 7px rgba(22, 55, 35, .1), 0 0 0 1px rgba(40, 90, 64, .045)
+
+  /* --- 主楼卡片：去跳动、轻边框、细环头像 --- */
+  .cc-list
+    margin-top 1.1rem
+
+  .cc-item
+    gap .95rem
+    padding 1.15rem 1.2rem
+    border 1px solid rgba(40, 90, 64, .08)
+    border-radius 18px
+    background #ffffff
+    box-shadow 0 4px 18px -14px rgba(24, 62, 40, .14)
+    transition border-color .2s ease, box-shadow .22s ease
+
+    & + .cc-item
+      margin-top .85rem
+
+    &:hover
+      transform none
+      border-color rgba(53, 157, 119, .26)
+      box-shadow 0 14px 32px -22px rgba(24, 62, 40, .22)
+
+  .cc-avatar
+    width 2.5rem
+    height 2.5rem
+    font-size .98rem
+    box-shadow 0 0 0 2px #ffffff, 0 0 0 3px rgba(40, 90, 64, .1)
+
+  .cc-meta
+    gap .3rem .55rem
+
+  .cc-author
+    font-size .95rem
+    font-weight 700
+    letter-spacing .01em
+
+  .cc-owner
+    padding .06rem .5rem
+    border-radius 999px
+    background linear-gradient(135deg, #35ad7c, #1e8358)
+    font-size .62rem
+    box-shadow inset 0 1px 0 rgba(255, 255, 255, .25)
+
+  .cc-floor
+    padding .08rem .4rem
+    border-radius 6px
+    background rgba(40, 90, 64, .05)
+    color #86978e
+    font-size .68rem
+
+  .cc-meta-actions
+    flex-wrap nowrap
+    gap .1rem
+
+  .cc-like-btn,
+  .cc-reply-btn
+    height 1.7rem
+    padding 0 .5rem
+    border-radius 8px
+    font-size .73rem
+
+  .cc-menu-toggle
+    width 1.7rem
+    height 1.7rem
+    border-radius 8px
+
+  .cc-like-btn
+    position relative
+
+    &.is-liked
+      background linear-gradient(135deg, rgba(217, 72, 107, .13), rgba(235, 98, 135, .08))
+      color #d94368
+
+    &.is-pop::after
+      content ''
+      position absolute
+      left 50%
+      top 50%
+      width 26px
+      height 26px
+      margin -13px 0 0 -13px
+      border 2px solid rgba(217, 72, 107, .45)
+      border-radius 50%
+      pointer-events none
+      animation cc-like-ring .55s ease-out forwards
+
+  /* --- 正文排版细节 --- */
+  .cc-text
+    margin .45rem 0 .68rem
+    line-height 1.82
+    letter-spacing .005em
+
+  .cc-md-quote
+    margin .42rem 0 .5rem
+    padding .48rem .9rem
+    border-left 3px solid #3bb17e
+    border-radius 4px 12px 12px 4px
+    background var(--cc-quote-bg)
+    color var(--cc-ink)
+    font-size .88em
+
+  .cc-md-list
+    margin .35rem 0 .45rem
+    padding-left .2rem
+    list-style none
+
+    li
+      position relative
+      margin .18rem 0
+      padding-left 1.05rem
+      list-style none
+
+      &::before
+        content ''
+        position absolute
+        left .15rem
+        top .68em
+        width .36rem
+        height .36rem
+        margin-top -.18rem
+        border-radius 50%
+        background #35a977
+        display block
+
+  /* --- 彩色三胶囊：8px 方圆角、极细同色描边、柔光渐变 --- */
+  .cc-tags
+    gap .34rem
+
+  .cc-tag
+    min-height 1.5rem
+    height 1.5rem
+    padding 0 .56rem
+    border-radius 8px
+    font-size .7rem
+    font-weight 500
+    white-space nowrap
+    box-shadow inset 0 1px 0 rgba(255, 255, 255, .45)
+
+    svg
+      width .72rem
+      height .72rem
+
+    &.cc-tag--time
+      border 1px solid var(--cc-time-border)
+      background linear-gradient(135deg, rgba(108, 126, 117, .085), rgba(108, 126, 117, .045))
+
+    &.cc-tag--loc
+      border 1px solid var(--cc-loc-border)
+      background linear-gradient(135deg, rgba(33, 126, 88, .1), rgba(33, 126, 88, .055))
+
+    &.cc-tag--dev
+      border 1px solid var(--cc-dev-border)
+      background linear-gradient(135deg, rgba(63, 108, 168, .1), rgba(63, 108, 168, .055))
+
+  /* --- 楼中楼：轻量引导细线与浅渐变底 --- */
+  .cc-replies
+    margin-top .85rem
+    padding .35rem .85rem .4rem .95rem
+    border-left 2px solid rgba(53, 157, 119, .26)
+    border-radius 4px 14px 14px 4px
+    background var(--cc-thread-grad)
+
+  .cc-reply
+    gap .65rem
+    padding .62rem 0
+
+    .cc-avatar--sm
+      width 2rem
+      height 2rem
+      font-size .82rem
+      box-shadow 0 0 0 2px #ffffff, 0 0 0 3px rgba(40, 90, 64, .09)
+
+    & + .cc-reply
+      border-top 1px solid rgba(40, 90, 64, .065)
+
+  .cc-reply-to
+    display inline-flex
+    align-items center
+    gap .22rem
+    max-width 100%
+    padding .08rem .48rem
+    border 1px solid rgba(53, 157, 119, .15)
+    border-radius 7px
+    background rgba(53, 157, 119, .09)
+    font-family inherit
+    font-size .7rem
+    line-height 1.45
+    cursor pointer
+    transition background-color .16s ease, border-color .16s ease
+
+    svg
+      flex none
+      width .68rem
+      height .68rem
+
+    &:hover
+      background rgba(53, 157, 119, .16)
+      border-color rgba(53, 157, 119, .32)
+
+  .cc-thread-toggle
+    border-radius 10px
+
+  .cc-thread-collapsed-bar
+    border-radius 10px
+
+  .cc-foot
+    margin-top 1.25rem
+    padding-top .85rem
+    border-top 1px solid rgba(40, 90, 64, .055)
+    font-size .71rem
+    letter-spacing .01em
+
+@keyframes cc-like-ring
+  0%
+    opacity .85
+    transform scale(.45)
+  100%
+    opacity 0
+    transform scale(1.45)
+
+/* --- v9 暗色适配 --- */
+:root.dark .community-comments
+  --cc-soft-grad linear-gradient(180deg, rgba(255, 255, 255, .035), rgba(255, 255, 255, .016))
+  --cc-inset-bg rgba(119, 200, 181, .05)
+  --cc-quote-bg linear-gradient(135deg, rgba(119, 200, 181, .11), rgba(119, 200, 181, .04))
+  --cc-thread-grad linear-gradient(90deg, rgba(119, 200, 181, .075), rgba(119, 200, 181, .025))
+  --cc-time-border rgba(255, 255, 255, .08)
+  --cc-loc-border rgba(119, 200, 181, .18)
+  --cc-dev-border rgba(126, 176, 235, .2)
+
+  .cc-card
+    border-color rgba(173, 204, 191, .12)
+    background radial-gradient(540px 230px at 94% -6%, rgba(119, 200, 181, .11), transparent 70%), radial-gradient(420px 210px at 2% 0%, rgba(119, 200, 181, .05), transparent 72%), #16211d
+
+  .cc-head
+    border-bottom-color rgba(173, 204, 191, .08)
+
+  .cc-refresh-btn,
+  .cc-md-btn,
+  .cc-emoji-toggle,
+  .cc-author-filter,
+  .cc-search
+    background rgba(255, 255, 255, .045)
+    border-color rgba(173, 204, 191, .13)
+
+  .cc-avatar--preview
+    box-shadow 0 0 0 2px #16211d, 0 0 0 3px rgba(173, 204, 191, .14)
+
+  .cc-editor-bar
+    border-top-color rgba(173, 204, 191, .11)
+
+  .cc-submit:disabled
+    background rgba(119, 200, 181, .11)
+    color rgba(143, 216, 198, .4)
+
+  .cc-toolbar
+    border-color rgba(173, 204, 191, .1)
+
+  .cc-sort
+    background rgba(0, 0, 0, .2)
+    border-color rgba(173, 204, 191, .1)
+
+  .cc-sort-btn.is-active
+    background #26362f
+    box-shadow 0 2px 8px rgba(0, 0, 0, .35)
+
+  .cc-item
+    background rgba(255, 255, 255, .028)
+    border-color rgba(173, 204, 191, .1)
+    box-shadow 0 6px 20px -16px rgba(0, 0, 0, .5)
+
+    &:hover
+      border-color rgba(143, 216, 198, .26)
+      box-shadow 0 14px 32px -22px rgba(0, 0, 0, .55)
+
+  .cc-avatar
+    box-shadow 0 0 0 2px #1b2823, 0 0 0 3px rgba(173, 204, 191, .12)
+
+  .cc-floor
+    background rgba(255, 255, 255, .05)
+    color #8ca299
+
+  .cc-reply .cc-avatar--sm
+    box-shadow 0 0 0 2px #1b2823, 0 0 0 3px rgba(173, 204, 191, .1)
+
+  .cc-reply + .cc-reply
+    border-top-color rgba(173, 204, 191, .07)
+
+  .cc-tag
+    box-shadow none
+
+  .cc-foot
+    border-top-color rgba(173, 204, 191, .07)
+
+/* --- v9 移动端 ≤600px：meta 不竖排、工具栏两行整齐排布 --- */
+@media (max-width: 600px)
+  .community-comments
+    .cc-card
+      padding 1.1rem .85rem .95rem
+      border-radius 20px
+
+    .cc-head
+      margin-bottom .9rem
+      padding-bottom .85rem
+
+    .cc-head-icon
+      width 2.35rem
+      height 2.35rem
+      border-radius 12px
+
+    .cc-title
+      font-size 1.08rem
+
+    .cc-form
+      padding .8rem .75rem .75rem
+      border-radius 15px
+
+    .cc-editor-bar
+      flex-direction column
+      align-items stretch
+      justify-content flex-start
+      gap .5rem
+      margin-top .3rem
+      padding-top .65rem
+
+    .cc-editor-tools
+      width 100%
+      flex-wrap nowrap
+      align-items center
+      justify-content flex-start
+      gap .24rem
+
+    .cc-editor-actions
+      width 100%
+      flex-wrap nowrap
+      align-items center
+      justify-content flex-end
+      gap .34rem
+
+    .cc-draft-status
+      margin-right auto
+
+    .cc-editor-tools .cc-emoji-toggle
+      height 1.85rem
+      min-height 1.85rem
+      padding 0 .55rem
+      font-size .73rem
+
+    .cc-editor-tools .cc-md-btn,
+    .cc-editor-tools .cc-quick-emo
+      width 1.75rem
+      height 1.85rem
+      min-height 1.85rem
+
+    .cc-editor-tools .cc-format-toggle
+      width auto
+      height 1.85rem
+      min-height 1.85rem
+      padding 0 .5rem
+    .cc-tool-sep
+      margin 0 .1rem
+
+    .cc-editor-actions .cc-preview-btn
+      height 1.85rem
+      min-height 1.85rem
+      padding 0 .5rem
+      font-size .72rem
+
+    .cc-editor-actions .cc-clear-btn
+      height 1.85rem
+      min-height 1.85rem
+
+    .cc-submit
+      height 1.95rem
+      min-height 1.95rem
+      padding 0 .85rem
+      font-size .77rem
+
+    .cc-item
+      gap .65rem
+      padding .92rem .85rem
+      border-radius 16px
+
+    .cc-avatar
+      width 2rem
+      height 2rem
+      font-size .84rem
+
+    .cc-meta
+      gap .26rem .45rem
+
+    .cc-author
+      max-width 8.5em
+      overflow hidden
+      text-overflow ellipsis
+      white-space nowrap
+      font-size .88rem
+
+    .cc-meta-actions
+      margin-left auto
+      flex-wrap nowrap
+      flex-shrink 0
+      gap .06rem
+
+    .cc-meta .cc-floor
+      display none
+
+    .cc-like-btn,
+    .cc-reply-btn
+      height 1.6rem
+      padding 0 .36rem
+      font-size .71rem
+
+    .cc-menu-toggle
+      width 1.5rem
+      height 1.6rem
+
+    .cc-reply
+      .cc-author
+        font-size .83rem
+
+      .cc-reply-to
+        max-width 7.5em
+        padding .04rem .36rem
+        font-size .67rem
+
+        span
+          display inline-block
+          max-width 5.2em
+          overflow hidden
+          text-overflow ellipsis
+          white-space nowrap
+          vertical-align middle
+
+      .cc-avatar--sm
+        width 1.8rem
+        height 1.8rem
+        font-size .76rem
+
+    .cc-text
+      margin .36rem 0 .55rem
+      font-size .9rem
+      line-height 1.78
+
+    .cc-reply .cc-text
+      font-size .87rem
+
+    .cc-replies
+      margin-top .68rem
+      padding .25rem .6rem .32rem .68rem
+      border-radius 4px 12px 12px 4px
+
+    .cc-tags
+      gap .28rem
+
+    .cc-tag
+      min-height 1.4rem
+      height 1.4rem
+      padding 0 .44rem
+      border-radius 7px
+      font-size .66rem
+      max-width 100%
+      overflow hidden
+
+      svg
+        width .68rem
+        height .68rem
+
+    .cc-reply .cc-tag
+      min-height 1.36rem
+      height 1.36rem
+      font-size .65rem
+      padding 0 .4rem
+
+    .cc-toolbar
+      flex-wrap wrap
+      gap .35rem
+      margin-top .95rem
+      padding .4rem
+
+    .cc-toolbar .cc-sort-btn
+      height 1.5rem
+      padding 0 .46rem
+      font-size .68rem
+
+/* ===== v9.1 细节修正：引用主题 important 覆盖、原生圆点、桌面单行与窄屏工具条对齐 ===== */
+.community-comments
+  .cc-editor-hint
+    display none
+
+  .cc-floor
+    margin-right .28rem
+
+  .cc-md-quote
+    border-left 3px solid #3bb17e !important
+    color var(--cc-ink) !important
+
+  .cc-md-list
+    padding-left 1.2rem !important
+    list-style-type disc !important
+
+    li
+      padding-left .15rem !important
+      list-style-type disc !important
+
+      &::before
+        display none !important
+
+      &::marker
+        color #35a977
+
+  .cc-editor-bar
+    flex-wrap nowrap
+
+  .cc-editor-tools,
+  .cc-editor-actions
+    flex-wrap nowrap
+
+  .cc-editor-tools .cc-quick-emo
+    width 1.85rem
+
+@media (max-width: 860px)
+  .community-comments
+    .cc-editor-bar
+      flex-direction column
+      align-items stretch
+      gap .5rem
+
+    .cc-editor-tools,
+    .cc-editor-actions
+      width 100%
+      flex-wrap nowrap
+      align-items center
+
+    .cc-editor-tools
+      justify-content flex-start
+
+    .cc-editor-actions
+      justify-content flex-end
+
+    .cc-draft-status
+      margin-right auto
+
+@media (max-width: 600px)
+  .community-comments
+    .cc-editor-actions .cc-preview-btn
+      padding 0 .55rem
+
+      span
+        display inline
+
+      svg
+        width .8rem
+        height .8rem
+
+:root.dark .community-comments
+  .cc-md-quote
+    border-left-color #4bc596 !important
+
+  .cc-md-list li::marker
+    color #4bc596
+
+/* ===== v10 体验与视觉精修：多行代码块、表情搜索、我的评论、昵称骰子与状态细节 ===== */
+.community-comments
+  .cc-nick-dice
+    flex none
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.85rem
+    height 1.85rem
+    padding 0
+    border none
+    border-radius 9px
+    background transparent
+    color var(--cc-faint)
+    cursor pointer
+    transition background-color .18s ease, color .18s ease, transform .2s ease
+
+    svg
+      width .95rem
+      height .95rem
+
+    &:hover
+      background rgba(53, 157, 119, .12)
+      color #228a5e
+      transform rotate(-12deg)
+
+    &:active
+      transform rotate(18deg) scale(.94)
+
+  .cc-nick-row
+    transition border-bottom-color .2s ease
+
+    &:focus-within
+      border-bottom-color rgba(53, 157, 119, .34)
+
+    .cc-nick:focus
+      background transparent !important
+      border-color transparent !important
+      box-shadow none !important
+
+  .cc-nick-row.is-error
+    animation cc-shake .38s ease
+
+    .cc-nick
+      border-color rgba(217, 83, 79, .55) !important
+      background rgba(217, 83, 79, .05) !important
+
+  .cc-mine-badge
+    flex none
+    display inline-flex
+    align-items center
+    padding .04rem .34rem
+    border-radius 5px
+    border 1px solid rgba(53, 157, 119, .28)
+    background rgba(53, 157, 119, .09)
+    color #238a5f
+    font-size .62rem
+    font-weight 600
+    line-height 1.35
+
+  .cc-mine-filter.is-active
+    border-color rgba(53, 157, 119, .35) !important
+    background rgba(53, 157, 119, .12) !important
+    color #1e7d54 !important
+
+  .cc-emoji-panel
+    .cc-emoji-search
+      display flex
+      align-items center
+      gap .4rem
+      height 2.1rem
+      padding 0 .65rem
+      margin-bottom .5rem
+      border 1px solid var(--cc-line)
+      border-radius 10px
+      background var(--cc-soft)
+      transition border-color .18s ease, box-shadow .18s ease, background-color .18s ease
+
+      &:focus-within
+        border-color rgba(53, 157, 119, .4)
+        background var(--cc-surface)
+        box-shadow 0 0 0 3px rgba(53, 157, 119, .1)
+
+      > svg
+        flex none
+        width .85rem
+        height .85rem
+        color var(--cc-faint)
+
+      input
+        flex 1
+        min-width 0
+        border none
+        outline none
+        background transparent
+        color var(--cc-ink)
+        font-family inherit
+        font-size .78rem
+
+        &::placeholder
+          color var(--cc-faint)
+
+    .cc-emoji-search-clear
+      flex none
+      width 1.25rem
+      height 1.25rem
+      padding 0
+      border none
+      border-radius 50%
+      background rgba(120, 140, 130, .14)
+      color var(--cc-muted)
+      font-size .66rem
+      line-height 1.25rem
+      cursor pointer
+
+    .cc-emoji-result-tip
+      margin 0 0 .45rem
+      color var(--cc-muted)
+      font-size .73rem
+      line-height 1.5
+
+    .cc-emoji-grid
+      max-height 14.5rem
+      overflow-y auto
+      scrollbar-width thin
+
+  .cc-md-codeblock
+    margin .58rem 0 !important
+    border 1px solid rgba(45, 105, 75, .15) !important
+    border-radius 12px !important
+    overflow hidden !important
+    background #f3f8f5 !important
+    box-shadow none !important
+    text-align left !important
+
+  .cc-md-cb-bar
+    display flex
+    align-items center
+    justify-content space-between
+    gap .5rem
+    padding .28rem .7rem
+    border-bottom 1px solid rgba(45, 105, 75, .1)
+    background rgba(53, 157, 119, .075)
+
+  .cc-md-cb-lang
+    font-family Consolas, Monaco, monospace
+    font-size .68rem
+    font-weight 600
+    letter-spacing .04em
+    color #287a56
+
+  .cc-md-cb-copy
+    height 1.4rem
+    padding 0 .52rem
+    border 1px solid rgba(53, 157, 119, .24)
+    border-radius 6px
+    background rgba(255, 255, 255, .88)
+    color #237a54
+    font-family inherit
+    font-size .67rem
+    font-weight 500
+    line-height 1.3rem
+    cursor pointer
+    transition background-color .16s ease, color .16s ease, border-color .16s ease
+
+    &:hover
+      border-color #279568
+      background #279568
+      color #fff
+
+    &.is-copied
+      border-color #279568
+      background #279568
+      color #fff
+
+  .cc-md-cb-pre
+    margin 0 !important
+    padding .68rem .85rem !important
+    border none !important
+    border-radius 0 !important
+    background transparent !important
+    box-shadow none !important
+    overflow auto !important
+    white-space pre !important
+    text-align left !important
+    line-height 1.65 !important
+    max-height 340px !important
+
+  .cc-md-cb-code
+    display block !important
+    margin 0 !important
+    padding 0 !important
+    border none !important
+    border-radius 0 !important
+    background transparent !important
+    color #1d3126 !important
+    font-family "JetBrains Mono", Consolas, Monaco, "Courier New", monospace !important
+    font-size .8rem !important
+    font-weight 400 !important
+    line-height 1.65 !important
+    white-space pre !important
+    text-shadow none !important
+
+  .cc-tags .cc-tag
+    transition filter .18s ease, box-shadow .18s ease
+
+    &:hover
+      filter saturate(1.18)
+      box-shadow 0 3px 10px -5px rgba(33, 126, 88, .28)
+
+  @keyframes cc-shake
+    0%, 100%
+      transform translateX(0)
+    20%
+      transform translateX(-4px)
+    40%
+      transform translateX(4px)
+    60%
+      transform translateX(-3px)
+    80%
+      transform translateX(2px)
+
+:root.dark .community-comments
+  .cc-mine-badge
+    border-color rgba(119, 216, 181, .28)
+    background rgba(119, 216, 181, .1)
+    color #8fd8c6
+
+  .cc-mine-filter.is-active
+    border-color rgba(119, 216, 181, .32) !important
+    background rgba(119, 216, 181, .14) !important
+    color #9be5cb !important
+
+  .cc-md-codeblock
+    border-color rgba(255, 255, 255, .09) !important
+    background rgba(255, 255, 255, .035) !important
+
+  .cc-md-cb-bar
+    border-bottom-color rgba(255, 255, 255, .07)
+    background rgba(119, 200, 167, .08)
+
+  .cc-md-cb-lang
+    color #8fd8c6
+
+  .cc-md-cb-copy
+    border-color rgba(143, 216, 198, .22)
+    background rgba(255, 255, 255, .05)
+    color #a8e3cf
+
+    &:hover,
+    &.is-copied
+      border-color #35a977
+      background #279568
+      color #fff
+
+  .cc-md-cb-code
+    color #d8ede4 !important
+
+@media (max-width: 600px)
+  .community-comments
+    .cc-nick-badge
+      font-size .64rem
+      padding .14rem .44rem
+
+    .cc-md-cb-pre
+      padding .6rem .7rem !important
+
+    /* 「只看我的」与「只看作者」同时出现时，工具栏第二行仍紧凑排在同一行 */
+    .cc-toolbar
+      gap .24rem
+
+    .cc-toolbar .cc-author-filter
+      height 1.72rem
+      padding 0 .38rem
+      font-size .68rem
+
+    .cc-toolbar .cc-sort
+      margin-left auto
+
+    .cc-toolbar .cc-sort-btn
+      padding 0 .34rem
+      font-size .66rem
+
+    .cc-toolbar .cc-goto-compose
+      height 1.72rem
+      padding 0 .42rem
+      font-size .68rem
+
+/* ===== v11 沟通效率与氛围：@提及补全、点昵称筛人、热评角标、输入框自动增高 ===== */
+.community-comments
+  .cc-editor-area
+    position relative
+
+  .cc-author--filter
+    cursor pointer
+    transition color .16s ease
+
+    &:hover,
+    &:focus
+      color #228a5e
+      text-decoration underline
+      text-underline-offset 3px
+
+    &.is-filtering
+      color #1e7d54
+      text-decoration underline
+      text-underline-offset 3px
+
+  .cc-hot-badge
+    flex none
+    display inline-flex
+    align-items center
+    padding .04rem .4rem
+    border-radius 6px
+    border 1px solid rgba(218, 145, 42, .26)
+    background linear-gradient(135deg, #fff7e6, #ffecd0)
+    color #ad5d0d
+    font-size .63rem
+    font-weight 600
+    line-height 1.35
+    white-space nowrap
+
+  .cc-mention-pop
+    margin-top .55rem
+    padding .48rem .62rem .55rem
+    border 1px solid rgba(45, 110, 80, .14)
+    border-radius 12px
+    background #f5faf7
+    animation cc-mention-in .18s ease
+
+  .cc-mention-head
+    display flex
+    align-items center
+    justify-content space-between
+    flex-wrap wrap
+    gap .3rem .6rem
+    margin-bottom .38rem
+    color var(--cc-muted)
+    font-size .7rem
+    font-weight 600
+
+  .cc-mention-keys
+    color var(--cc-faint)
+    font-size .65rem
+    font-weight 400
+
+  .cc-mention-list
+    display flex
+    flex-wrap wrap
+    gap .36rem
+
+  .cc-mention-item
+    display inline-flex
+    align-items center
+    max-width 100%
+    box-sizing border-box
+    gap .36rem
+    height 1.9rem
+    padding 0 .62rem 0 .36rem
+    border 1px solid rgba(45, 110, 80, .14)
+    border-radius 999px
+    background #ffffff
+    color var(--cc-ink)
+    font-family inherit
+    cursor pointer
+    transition border-color .15s ease, background-color .15s ease, color .15s ease
+
+    &.is-active
+      border-color rgba(53, 157, 119, .42)
+      background rgba(53, 157, 119, .13)
+      color #1b734e
+
+  .cc-mention-av
+    flex none
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.3rem
+    height 1.3rem
+    border-radius 50%
+    background var(--cc-av-bg, #e3f4ea)
+    color var(--cc-av-fg, #1f7a52)
+    font-size .68rem
+    font-weight 700
+
+  .cc-mention-name
+    max-width 11rem
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+    font-size .78rem
+    font-weight 600
+
+  @keyframes cc-mention-in
+    from
+      opacity 0
+      transform translateY(-3px)
+    to
+      opacity 1
+      transform translateY(0)
+
+:root.dark .community-comments
+  .cc-author--filter:hover,
+  .cc-author--filter.is-filtering
+    color #8fd8c6
+
+  .cc-hot-badge
+    border-color rgba(240, 175, 75, .28)
+    background linear-gradient(135deg, rgba(240, 175, 75, .16), rgba(240, 175, 75, .09))
+    color #f2c477
+
+  .cc-mention-pop
+    border-color rgba(173, 204, 191, .12)
+    background rgba(255, 255, 255, .03)
+
+  .cc-mention-item
+    border-color rgba(173, 204, 191, .14)
+    background rgba(255, 255, 255, .04)
+
+    &.is-active
+      border-color rgba(119, 216, 181, .38)
+      background rgba(119, 216, 181, .15)
+      color #9be5cb
 </style>
