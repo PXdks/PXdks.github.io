@@ -90,11 +90,37 @@
             :disabled="submitting"
             @keydown="onEditorKeydown"
             @input="onEditorInput"
+            @mouseup="syncSelectionBubble"
           ></textarea>
+
+          <transition name="cc-emoji-fade">
+            <div
+              v-if="selBubble"
+              class="cc-sel-bubble"
+              :style="{ left: selBubble.x + 'px', top: selBubble.y + 'px' }"
+              role="toolbar"
+              aria-label="选中文字快速排版"
+              @mousedown.prevent
+            >
+              <button type="button" class="cc-sb-btn cc-sb-bold" title="加粗 (Ctrl+B)" aria-label="加粗选中文字" @click="applySelFormat('bold')">B</button>
+              <button type="button" class="cc-sb-btn cc-sb-italic" title="斜体 (Ctrl+I)" aria-label="斜体选中文字" @click="applySelFormat('italic')">I</button>
+              <button type="button" class="cc-sb-btn cc-sb-del" title="删除线" aria-label="删除线选中文字" @click="applySelFormat('del')">S</button>
+              <span class="cc-sb-sep" aria-hidden="true"></span>
+              <button type="button" class="cc-sb-btn cc-sb-code" title="行内代码" aria-label="转为行内代码" @click="applySelFormat('code')">&lt;/&gt;</button>
+              <button type="button" class="cc-sb-btn" title="插入链接 (Ctrl+K)" aria-label="给选中文字加链接" @click="applySelFormat('link')">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.6.6M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.6-.6"/></svg>
+              </button>
+              <button type="button" class="cc-sb-btn cc-sb-mark" title="荧光笔高亮" aria-label="荧光笔高亮选中文字" @click="applySelFormat('mark')">A</button>
+              <button type="button" class="cc-sb-btn" title="插入图片（选中文本作为描述，选中的网址自动作为图片地址）" aria-label="插入图片" @click="applySelFormat('image')">
+                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M2 2.8h12v10.4H2V2.8Z"/><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" d="m2.5 11.5 3.2-3.2 2.3 2.3 2.5-3 3 3.9"/><path fill="currentColor" d="M10.6 5.4a1 1 0 1 0 0 2 1 1 0 0 0 0-2Z"/></svg>
+              </button>
+              <button type="button" class="cc-sb-btn" title="引用所在行" aria-label="将所在行转为引用" @click="applySelFormat('quote')">&gt;</button>
+            </div>
+          </transition>
 
           <div v-if="previewMode" class="cc-preview-pane" aria-label="评论实时预览">
             <p v-if="!content.trim()" class="cc-preview-empty">输入内容后，这里会实时展示排版效果 ✨</p>
-            <cc-rich-text v-else :text="content" class="cc-preview-text" />
+            <cc-rich-text v-else :text="content" class="cc-preview-text" :mention-names="mentionNames" @image-click="onImageClick" />
           </div>
 
           <div class="cc-editor-bar">
@@ -166,6 +192,9 @@
                     <button type="button" role="menuitem" @click="wrapSelection('~~', '~~', '删除线文字'); formatOpen = false">
                       <span class="cc-fmt-ico cc-fmt-del">S</span><span>删除线</span><kbd>~~</kbd>
                     </button>
+                    <button type="button" role="menuitem" @click="wrapSelection('==', '==', '高亮文字'); formatOpen = false">
+                      <span class="cc-fmt-ico cc-fmt-mark">A</span><span>荧光笔高亮</span><kbd>==</kbd>
+                    </button>
                     <button type="button" role="menuitem" @click="prefixLines('&gt; ')">
                       <span class="cc-fmt-ico">&gt;</span><span>引用块（可切换）</span><kbd>&gt;</kbd>
                     </button>
@@ -174,6 +203,12 @@
                     </button>
                     <button type="button" role="menuitem" @click="insertCodeBlock">
                       <span class="cc-fmt-ico">&lt;/&gt;</span><span>代码块（多行）</span><kbd>```</kbd>
+                    </button>
+                    <button type="button" role="menuitem" @click="insertTable">
+                      <span class="cc-fmt-ico">⊞</span><span>表格（3 列）</span><kbd>|</kbd>
+                    </button>
+                    <button type="button" role="menuitem" @click="insertImage">
+                      <span class="cc-fmt-ico">▧</span><span>图片（选中网址可直接贴）</span><kbd>![]</kbd>
                     </button>
                     <button type="button" role="menuitem" @click="insertHr">
                       <span class="cc-fmt-ico">—</span><span>分割线</span><kbd>---</kbd>
@@ -304,7 +339,7 @@
           :aria-pressed="onlyAuthor ? 'true' : 'false'"
           title="只显示站长本人发表的评论"
           @click="onlyAuthor = !onlyAuthor"
-        >只看作者</button>
+        ><span class="cc-only-word">只看</span>作者</button>
         <button
           v-if="myCommentIds.length || onlyMine"
           type="button"
@@ -313,7 +348,25 @@
           :aria-pressed="onlyMine ? 'true' : 'false'"
           title="只显示你在本台设备上发表过的评论"
           @click="onlyMine = !onlyMine"
-        >只看我的</button>
+        ><span class="cc-only-word">只看</span>我的</button>
+        <button
+          v-if="bookmarkedIds.length || onlyBookmark"
+          type="button"
+          class="cc-author-filter cc-bm-filter"
+          :class="{ 'is-active': onlyBookmark }"
+          :aria-pressed="onlyBookmark ? 'true' : 'false'"
+          title="只显示你收藏的评论（收藏记录保存在本机浏览器）"
+          @click="onlyBookmark = !onlyBookmark"
+        ><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.8h8c.5 0 .8.3.8.8v11.7l-4.8-3-4.8 3V2.6c0-.5.3-.8.8-.8Z"/></svg><span class="cc-only-word">只看</span>收藏</button>
+        <button
+          v-if="repliesToMeIds.length || onlyMentionMe"
+          type="button"
+          class="cc-author-filter cc-mention-me-filter"
+          :class="{ 'is-active': onlyMentionMe, 'has-unread': unreadMentionIds.length > 0 }"
+          :aria-pressed="onlyMentionMe ? 'true' : 'false'"
+          title="只显示回复你或 @ 你的评论；带红点表示有未读互动"
+          @click="toggleOnlyMentionMe"
+        ><span class="cc-only-word">只看</span>@我的<span v-if="unreadMentionIds.length" class="cc-unread-pill" aria-label="未读互动数">{{ unreadMentionIds.length > 99 ? '99+' : unreadMentionIds.length }}</span></button>
         <div class="cc-sort" role="group" aria-label="评论排序">
           <button
             type="button"
@@ -345,22 +398,99 @@
 
       <p v-if="!loading && hasFilter && comments.length" class="cc-filter-summary">
         <template v-if="filterNick">只看「{{ filterNick }}」 · </template>筛选出 {{ tree.length }} 条主评论<template v-if="visibleReplyCount"> · {{ visibleReplyCount }} 条回复</template>
+        <span v-if="searchHighlightQuery" class="cc-hit-note">关键词已高亮</span>
         <button type="button" class="cc-link" @click="clearFilters">清除筛选</button>
       </p>
 
-      <div v-if="!loading && replyCount > 0" class="cc-subbar">
-        <span class="cc-subbar-info">共 {{ replyCount }} 条楼中楼回复<template v-if="hasFilter">（当前筛选范围）</template></span>
-        <button
-          type="button"
-          class="cc-collapse-all"
-          :class="{ 'is-active': allThreadsClosed }"
-          :aria-pressed="allThreadsClosed ? 'true' : 'false'"
-          title="一键收起或展开所有楼中楼回复"
-          @click="toggleAllThreads"
-        >
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h8M4 10.5h8M7 3 5 1M9 3 11 1M7 13l-2 2M9 13l2 2"/></svg>
-          <span>{{ allThreadsClosed ? '展开全部讨论' : '收起全部讨论' }}</span>
-        </button>
+      <div v-if="!loading && comments.length" class="cc-subbar">
+        <span class="cc-subbar-info"><strong>{{ participantCount }}</strong> 人参与 · {{ comments.length }} 条评论 · {{ replyCount }} 条回复<template v-if="hasFilter">（筛选中）</template></span>
+        <div class="cc-subbar-right">
+          <div class="cc-jump-wrap">
+            <button
+              type="button"
+              class="cc-jump-btn"
+              :class="{ 'is-active': jumpOpen }"
+              title="按楼层号跳转（快捷键 G）"
+              aria-label="按楼层号跳转"
+              :aria-expanded="jumpOpen ? 'true' : 'false'"
+              @click.stop="toggleJumpPop"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M6.2 2.5h1.4l-.5 3h3l.5-3H12l-.5 3H14v1.4h-2.8l-.4 2.6H13v1.4h-3.5l-.5 3H7.6l.5-3h-3l-.5 3H3.2l.5-3H2v-1.4h2.4l.4-2.6H2.5V5.5H5l.5-3H6.2Zm.7 4.4-.4 2.6h3l.4-2.6h-3Z" transform="translate(0 -.2)"/></svg>
+              <span>楼层</span>
+            </button>
+            <transition name="cc-emoji-fade">
+              <div v-if="jumpOpen" class="cc-jump-pop" role="dialog" aria-label="跳转到指定楼层" @click.stop>
+                <div class="cc-jump-head">跳转到楼层 <span>共 {{ rootTotal }} 楼</span></div>
+                <div class="cc-jump-row">
+                  <input
+                    v-model="jumpInput"
+                    class="cc-jump-input"
+                    type="number"
+                    min="1"
+                    :max="rootTotal || 1"
+                    placeholder="输入楼层号…"
+                    aria-label="楼层号"
+                    @keydown.enter.prevent="jumpToFloor(jumpInput)"
+                  >
+                  <button type="button" class="cc-jump-go" @click="jumpToFloor(jumpInput)">跳转</button>
+                </div>
+                <div class="cc-jump-quick">
+                  <button type="button" @click="jumpToFloor(1)">第 1 楼</button>
+                  <button type="button" @click="jumpToLastFloor">最新一楼</button>
+                  <button type="button" @click="jumpToTopFloor">点赞最多</button>
+                </div>
+              </div>
+            </transition>
+          </div>
+          <button
+            type="button"
+            class="cc-export-btn"
+            title="导出本页全部评论为 Markdown 文件（.md）"
+            aria-label="导出本页评论为 Markdown"
+            @click="exportCommentsMarkdown"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M8 2.2v7.6m0 0L5.2 7M8 9.8 10.8 7M2.8 11.2v1.6c0 .6.4 1 1 1h8.4c.6 0 1-.4 1-1v-1.6"/></svg>
+          </button>
+          <div class="cc-kbd-wrap">
+            <button
+              type="button"
+              class="cc-kbd-btn"
+              :class="{ 'is-active': kbdOpen }"
+              title="键盘快捷键（按 H 打开）"
+              aria-label="键盘快捷键说明"
+              :aria-expanded="kbdOpen ? 'true' : 'false'"
+              @click.stop="kbdOpen = !kbdOpen"
+            >
+              <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M1.8 4h12.4c.5 0 .8.3.8.8v6.4c0 .5-.3.8-.8.8H1.8c-.5 0-.8-.3-.8-.8V4.8c0-.5.3-.8.8-.8Z"/><path fill="currentColor" d="M3 6h1.2v1H3V6Zm2.2 0h1.2v1H5.2V6Zm2.2 0h1.2v1H7.4V6Zm2.2 0h1.2v1H9.6V6Zm2.2 0h1.2v1h-1.2V6ZM4 8.4h8v1H4v-1Z"/></svg>
+            </button>
+            <transition name="cc-emoji-fade">
+              <div v-if="kbdOpen" class="cc-kbd-pop" role="dialog" aria-label="键盘快捷键说明" @click.stop>
+                <div class="cc-kbd-head">键盘快捷键</div>
+                <div class="cc-kbd-row"><span>搜索评论</span><kbd>S</kbd></div>
+                <div class="cc-kbd-row"><span>聚焦写评论</span><kbd>C</kbd></div>
+                <div class="cc-kbd-row"><span>下一楼 / 上一楼</span><span class="cc-kbd-keys"><kbd>J</kbd><kbd>K</kbd></span></div>
+                <div class="cc-kbd-row"><span>跳转楼层</span><kbd>G</kbd></div>
+                <div class="cc-kbd-row"><span>选中楼进对话视图</span><kbd>F</kbd></div>
+                <div class="cc-kbd-row"><span>打开本面板</span><kbd>H</kbd></div>
+                <div class="cc-kbd-row"><span>发送评论</span><kbd>Ctrl + Enter</kbd></div>
+                <div class="cc-kbd-row"><span>收起回复框 / 浮层</span><kbd>Esc</kbd></div>
+                <p class="cc-kbd-tip">输入框聚焦时单键快捷键不会触发</p>
+              </div>
+            </transition>
+          </div>
+          <button
+            v-if="replyCount > 0"
+            type="button"
+            class="cc-collapse-all"
+            :class="{ 'is-active': allThreadsClosed }"
+            :aria-pressed="allThreadsClosed ? 'true' : 'false'"
+            title="一键收起或展开所有楼中楼回复"
+            @click="toggleAllThreads"
+          >
+            <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" d="M4 5.5h8M4 10.5h8M7 3 5 1M9 3 11 1M7 13l-2 2M9 13l2 2"/></svg>
+            <span>{{ allThreadsClosed ? '展开全部讨论' : '收起全部讨论' }}</span>
+          </button>
+        </div>
       </div>
 
       <transition name="cc-fade">
@@ -369,6 +499,40 @@
           <span class="cc-new-text">刚刚收到 {{ newCommentIds.length }} 条新评论</span>
           <button type="button" class="cc-new-jump" @click="jumpToComment(newCommentIds[0])">查看第一条 →</button>
           <button type="button" class="cc-new-close" aria-label="关闭新评论提示" @click="dismissNewBanner">✕</button>
+        </div>
+      </transition>
+
+      <transition name="cc-fade">
+        <div v-if="threadFocusId && currentFocusRoot" class="cc-thread-banner" role="status">
+          <div class="cc-thread-banner-left">
+            <span class="cc-thread-badge">#{{ floorMap[threadFocusId] || '?' }}</span>
+            <div class="cc-thread-banner-text">
+              <strong>正在查看单楼讨论</strong>
+              <span>{{ currentFocusRoot.nick }} · {{ visibleReplies(currentFocusRoot).length }} 条回复<template v-if="threadOwnerOnly">（仅楼主）</template></span>
+            </div>
+            <button
+              v-if="currentFocusRoot.replies.some(r => r.nick === currentFocusRoot.nick)"
+              type="button"
+              class="cc-owner-only-btn"
+              :class="{ 'is-active': threadOwnerOnly }"
+              :aria-pressed="threadOwnerOnly ? 'true' : 'false'"
+              title="只显示楼主本人在本楼的发言"
+              @click="threadOwnerOnly = !threadOwnerOnly"
+            >只看楼主</button>
+          </div>
+          <div class="cc-thread-banner-actions">
+            <button type="button" class="cc-thread-reply-btn" @click="replyToFocusRoot">回复本楼</button>
+            <button type="button" class="cc-thread-exit" title="退出单楼讨论（快捷键 Esc）" @click="exitThreadFocus">退出 ✕</button>
+          </div>
+        </div>
+      </transition>
+
+      <transition name="cc-fade">
+        <div v-if="lastReadHint && !threadFocusId" class="cc-resume-bar" role="status">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.8h8c.5 0 .8.3.8.8v11.7l-4.8-3-4.8 3V2.6c0-.5.3-.8.8-.8Z"/></svg>
+          <span class="cc-resume-text">上次读到 <strong>#{{ lastReadHint.floor }} 楼</strong><template v-if="lastReadHint.freshCount"> · 此后新增 {{ lastReadHint.freshCount }} 条发言</template></span>
+          <button type="button" class="cc-resume-go" @click="resumeLastRead">继续阅读 →</button>
+          <button type="button" class="cc-resume-close" aria-label="关闭阅读位置提示" @click="lastReadHint = null">✕</button>
         </div>
       </transition>
 
@@ -406,7 +570,7 @@
             :id="'cc-' + item.id"
             :key="item.id"
             class="cc-item"
-            :class="{ 'is-new': item.id === newId, 'is-anchor': anchorId === item.id, 'is-fresh': newCommentIds.includes(item.id) }"
+            :class="{ 'is-new': item.id === newId, 'is-anchor': anchorId === item.id, 'is-fresh': newCommentIds.includes(item.id), 'is-kbd-focus': kbdFocusId === item.id }"
             :style="{ '--cc-delay': Math.min(idx * 45, 270) + 'ms' }"
           >
             <div class="cc-avatar" :style="avatarStyle(item.nick)" aria-hidden="true">{{ avatar(item.nick) }}</div>
@@ -424,6 +588,11 @@
                 <span v-if="isAuthor(item.nick)" class="cc-owner">作者</span>
                 <span v-else-if="isMine(item.id)" class="cc-mine-badge" title="你在本台设备上发表的评论">我</span>
                 <span v-if="hotCommentIds.includes(item.id)" class="cc-hot-badge" title="人气热评（点赞数 ≥5 的前 3 条主评论）">🔥 热评</span>
+                <span v-if="hotThreadIds.includes(item.id)" class="cc-buzz-badge" title="热议讨论（楼中楼回复 ≥3 条的前 2 个主楼）">💬 热议</span>
+                <span v-if="unreadHighlightIds.includes(item.id)" class="cc-unread-badge" title="与你有关的未读互动">新互动</span>
+                <span v-if="isBookmarked(item.id)" class="cc-bm-flag" title="已收藏（本机可见）">
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.8h8c.5 0 .8.3.8.8v11.7l-4.8-3-4.8 3V2.6c0-.5.3-.8.8-.8Z"/></svg>
+                </span>
                 <span class="cc-rel" :title="fullTime(item.createdAt)">{{ relativeTime(item.createdAt) }}</span>
                 <div class="cc-meta-actions">
                   <span
@@ -476,6 +645,22 @@
                           <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.6.6M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.6-.6"/></svg>
                           复制评论链接
                         </button>
+                        <button type="button" role="menuitem" @click="copyMarkdownQuote(item)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 3h5v5H2V3Zm1.5 1.5V6.5H5.5V4.5H3.5ZM9 3h5v5H9V3Zm1.5 1.5V6.5H12.5V4.5H10.5ZM3 10h10v1.3H3V10Zm0 2.5h7v1.3H3v-1.3Z"/></svg>
+                          复制 Markdown 引用
+                        </button>
+                        <button type="button" role="menuitem" :class="{ 'cc-menu-bm-on': isBookmarked(item.id) }" @click="toggleBookmark(item.id)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path :fill="isBookmarked(item.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M4.2 2.2h7.6c.3 0 .5.2.5.5v11l-4.3-2.7-4.3 2.7v-11c0-.3.2-.5.5-.5Z"/></svg>
+                          {{ isBookmarked(item.id) ? '取消收藏' : '收藏本楼' }}
+                        </button>
+                        <button type="button" role="menuitem" @click="enterThreadFocus(item)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 5.5V3h2.5M11 3h2.5v2.5M13.5 10.5V13H11M5 13H2.5v-2.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
+                          只看本楼讨论
+                        </button>
+                        <button type="button" role="menuitem" @click="markReadPosition(item)">
+                          <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.2 2h7.6c.4 0 .7.3.7.7V14L8 11.4 3.5 14V2.7c0-.4.3-.7.7-.7Z" opacity=".85"/></svg>
+                          标记阅读进度
+                        </button>
                       </div>
                     </transition>
                   </div>
@@ -483,8 +668,12 @@
               </div>
               <cc-rich-text
                 :text="item.content"
+                :mention-names="mentionNames"
+                :highlight="searchHighlightQuery"
                 class="cc-text"
-                :class="{ 'is-collapsed': needsFold(item.content) && !expandedIds.includes(item.id), 'cc-text--emoji-only': isEmojiOnlyContent(item.content) }"
+                :class="textClampClass(item)"
+                @mention-click="onMentionChipClick"
+                @image-click="onImageClick"
               />
               <button v-if="needsFold(item.content)" type="button" class="cc-more-btn" @click="toggleExpand(item.id)">
                 {{ expandedIds.includes(item.id) ? '收起' : '展开全文' }}
@@ -504,6 +693,61 @@
                   {{ deviceText(item.device) }}
                 </span>
               </div>
+
+              <transition name="cc-emoji-fade">
+                <div v-if="inlineReplyFor && inlineReplyFor.id === item.id" class="cc-inline-box" :data-inline-for="item.id" @click.stop>
+                  <div class="cc-inline-head">
+                    <span class="cc-inline-title"><span class="cc-inline-arrow" aria-hidden="true">↩</span> 回复 <strong>@{{ inlineReplyFor.nick }}</strong></span>
+                    <div class="cc-inline-head-actions">
+                      <button type="button" class="cc-inline-full" title="把草稿搬到上方完整编辑器，支持代码块、排版与预览" @click="expandInlineToMain">完整编辑器 ↗</button>
+                      <button type="button" class="cc-inline-close" aria-label="收起回复框" @click="cancelInlineReply">✕</button>
+                    </div>
+                  </div>
+                  <textarea
+                    v-model="inlineContent"
+                    class="cc-inline-textarea"
+                    rows="2"
+                    maxlength="2100"
+                    :placeholder="'回复 @' + inlineReplyFor.nick + '…（Ctrl + Enter 发送，@ 可提及）'"
+                    @input="onInlineInput"
+                    @keydown="onInlineKeydown"
+                  ></textarea>
+                  <div v-if="inlineMentionOpen && inlineMentionCandidates.length" class="cc-mention-pop cc-mention-pop--inline" role="listbox" aria-label="就地回复提及用户" @click.stop>
+                    <div class="cc-mention-head">
+                      <span>提及评论里的人</span>
+                      <span class="cc-mention-keys">↑↓ 选择 · Enter 插入 · Esc 关闭</span>
+                    </div>
+                    <div class="cc-mention-list">
+                      <button
+                        v-for="(name, mi) in inlineMentionCandidates"
+                        :key="'im-' + name"
+                        type="button"
+                        class="cc-mention-item"
+                        :class="{ 'is-active': mi === inlineMentionIndex }"
+                        role="option"
+                        :aria-selected="mi === inlineMentionIndex ? 'true' : 'false'"
+                        @mouseenter="inlineMentionIndex = mi"
+                        @click="selectInlineMention(name)"
+                      >
+                        <span class="cc-mention-av" :style="avatarStyle(name)" aria-hidden="true">{{ avatar(name) }}</span>
+                        <span class="cc-mention-name">{{ name }}</span>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="cc-inline-foot">
+                    <div class="cc-inline-quick">
+                      <input v-model="nick" type="text" class="cc-inline-nick" maxlength="30" placeholder="昵称" aria-label="回复昵称">
+                      <button v-for="em in inlineQuickEmojis" :key="'iq-' + em" type="button" class="cc-inline-em" :aria-label="'插入表情 ' + em" @click="insertInlineEmoji(em)">{{ em }}</button>
+                    </div>
+                    <div class="cc-inline-actions">
+                      <span class="cc-inline-count" :class="{ 'is-over': inlineContent.length > 2000 }">{{ inlineContent.length }}/2000</span>
+                      <button type="button" class="cc-inline-cancel" @click="cancelInlineReply">取消</button>
+                      <button type="button" class="cc-inline-submit" :disabled="inlineSubmitting || !nick.trim() || !inlineContent.trim() || inlineContent.length > 2000" @click="submitInlineReply">{{ inlineSubmitting ? '发表中…' : '发表回复' }}</button>
+                    </div>
+                  </div>
+                  <p v-if="inlineError" class="cc-inline-error" role="alert">{{ inlineError }}</p>
+                </div>
+              </transition>
 
               <button
                 v-if="isThreadClosed(item) && item.replies.length"
@@ -537,6 +781,10 @@
                       >{{ reply.nick }}</span>
                       <span v-if="isAuthor(reply.nick)" class="cc-owner">作者</span>
                       <span v-else-if="isMine(reply.id)" class="cc-mine-badge" title="你在本台设备上发表的评论">我</span>
+                      <span v-if="unreadHighlightIds.includes(reply.id)" class="cc-unread-badge" title="回复你或 @ 你的新互动">新互动</span>
+                      <span v-if="isBookmarked(reply.id)" class="cc-bm-flag" title="已收藏（本机可见）">
+                        <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4 1.8h8c.5 0 .8.3.8.8v11.7l-4.8-3-4.8 3V2.6c0-.5.3-.8.8-.8Z"/></svg>
+                      </span>
                       <button
                         v-if="reply.replyToNick"
                         type="button"
@@ -595,6 +843,22 @@
                                 <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M6.5 9.5a2.8 2.8 0 0 0 4 0l2-2a2.8 2.8 0 0 0-4-4l-.6.6M9.5 6.5a2.8 2.8 0 0 0-4 0l-2 2a2.8 2.8 0 0 0 4 4l.6-.6"/></svg>
                                 复制评论链接
                               </button>
+                              <button type="button" role="menuitem" @click="copyMarkdownQuote(reply)">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M2 3h5v5H2V3Zm1.5 1.5V6.5H5.5V4.5H3.5ZM9 3h5v5H9V3Zm1.5 1.5V6.5H12.5V4.5H10.5ZM3 10h10v1.3H3V10Zm0 2.5h7v1.3H3v-1.3Z"/></svg>
+                                复制 Markdown 引用
+                              </button>
+                              <button type="button" role="menuitem" :class="{ 'cc-menu-bm-on': isBookmarked(reply.id) }" @click="toggleBookmark(reply.id)">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path :fill="isBookmarked(reply.id) ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" d="M4.2 2.2h7.6c.3 0 .5.2.5.5v11l-4.3-2.7-4.3 2.7v-11c0-.3.2-.5.5-.5Z"/></svg>
+                                {{ isBookmarked(reply.id) ? '取消收藏' : '收藏评论' }}
+                              </button>
+                              <button type="button" role="menuitem" @click="enterThreadFocus(reply)">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" d="M2.5 5.5V3h2.5M11 3h2.5v2.5M13.5 10.5V13H11M5 13H2.5v-2.5"/><circle cx="8" cy="8" r="2.2" fill="currentColor"/></svg>
+                                只看所在楼讨论
+                              </button>
+                              <button type="button" role="menuitem" @click="markReadPosition(reply)">
+                                <svg viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M4.2 2h7.6c.4 0 .7.3.7.7V14L8 11.4 3.5 14V2.7c0-.4.3-.7.7-.7Z" opacity=".85"/></svg>
+                                标记阅读进度
+                              </button>
                             </div>
                           </transition>
                         </div>
@@ -602,8 +866,12 @@
                     </div>
                     <cc-rich-text
                       :text="reply.content"
+                      :mention-names="mentionNames"
+                      :highlight="searchHighlightQuery"
                       class="cc-text"
-                      :class="{ 'is-collapsed': needsFold(reply.content) && !expandedIds.includes(reply.id), 'cc-text--emoji-only': isEmojiOnlyContent(reply.content) }"
+                      :class="textClampClass(reply)"
+                      @mention-click="onMentionChipClick"
+                      @image-click="onImageClick"
                     />
                     <button v-if="needsFold(reply.content)" type="button" class="cc-more-btn" @click="toggleExpand(reply.id)">
                       {{ expandedIds.includes(reply.id) ? '收起' : '展开全文' }}
@@ -623,10 +891,65 @@
                         {{ deviceText(reply.device) }}
                       </span>
                     </div>
+
+                    <transition name="cc-emoji-fade">
+                      <div v-if="inlineReplyFor && inlineReplyFor.id === reply.id" class="cc-inline-box cc-inline-box--nested" :data-inline-for="reply.id" @click.stop>
+                        <div class="cc-inline-head">
+                          <span class="cc-inline-title"><span class="cc-inline-arrow" aria-hidden="true">↩</span> 回复 <strong>@{{ inlineReplyFor.nick }}</strong></span>
+                          <div class="cc-inline-head-actions">
+                            <button type="button" class="cc-inline-full" title="把草稿搬到上方完整编辑器，支持代码块、排版与预览" @click="expandInlineToMain">完整编辑器 ↗</button>
+                            <button type="button" class="cc-inline-close" aria-label="收起回复框" @click="cancelInlineReply">✕</button>
+                          </div>
+                        </div>
+                        <textarea
+                          v-model="inlineContent"
+                          class="cc-inline-textarea"
+                          rows="2"
+                          maxlength="2100"
+                          :placeholder="'回复 @' + inlineReplyFor.nick + '…（Ctrl + Enter 发送，@ 可提及）'"
+                          @input="onInlineInput"
+                          @keydown="onInlineKeydown"
+                        ></textarea>
+                        <div v-if="inlineMentionOpen && inlineMentionCandidates.length" class="cc-mention-pop cc-mention-pop--inline" role="listbox" aria-label="就地回复提及用户" @click.stop>
+                          <div class="cc-mention-head">
+                            <span>提及评论里的人</span>
+                            <span class="cc-mention-keys">↑↓ 选择 · Enter 插入 · Esc 关闭</span>
+                          </div>
+                          <div class="cc-mention-list">
+                            <button
+                              v-for="(name, mi) in inlineMentionCandidates"
+                              :key="'imr-' + name"
+                              type="button"
+                              class="cc-mention-item"
+                              :class="{ 'is-active': mi === inlineMentionIndex }"
+                              role="option"
+                              :aria-selected="mi === inlineMentionIndex ? 'true' : 'false'"
+                              @mouseenter="inlineMentionIndex = mi"
+                              @click="selectInlineMention(name)"
+                            >
+                              <span class="cc-mention-av" :style="avatarStyle(name)" aria-hidden="true">{{ avatar(name) }}</span>
+                              <span class="cc-mention-name">{{ name }}</span>
+                            </button>
+                          </div>
+                        </div>
+                        <div class="cc-inline-foot">
+                          <div class="cc-inline-quick">
+                            <input v-model="nick" type="text" class="cc-inline-nick" maxlength="30" placeholder="昵称" aria-label="回复昵称">
+                            <button v-for="em in inlineQuickEmojis" :key="'in-' + em" type="button" class="cc-inline-em" :aria-label="'插入表情 ' + em" @click="insertInlineEmoji(em)">{{ em }}</button>
+                          </div>
+                          <div class="cc-inline-actions">
+                            <span class="cc-inline-count" :class="{ 'is-over': inlineContent.length > 2000 }">{{ inlineContent.length }}/2000</span>
+                            <button type="button" class="cc-inline-cancel" @click="cancelInlineReply">取消</button>
+                            <button type="button" class="cc-inline-submit" :disabled="inlineSubmitting || !nick.trim() || !inlineContent.trim() || inlineContent.length > 2000" @click="submitInlineReply">{{ inlineSubmitting ? '发表中…' : '发表回复' }}</button>
+                          </div>
+                        </div>
+                        <p v-if="inlineError" class="cc-inline-error" role="alert">{{ inlineError }}</p>
+                      </div>
+                    </transition>
                   </div>
                 </article>
                 <button
-                  v-if="!isThreadClosed(item) && item.replies.length > 3"
+                  v-if="!isThreadClosed(item) && item.replies.length > 3 && threadFocusId !== item.id"
                   type="button"
                   class="cc-thread-toggle"
                   @click="toggleThread(item.id)"
@@ -694,6 +1017,30 @@
       <div class="cc-ref-pop-foot">点击 @ 胶囊可跳转到这条评论</div>
     </div>
 
+    <transition name="cc-lb-fade">
+      <div v-if="lightbox" ref="lightboxEl" class="cc-lightbox" role="dialog" aria-modal="true" aria-label="图片大图预览" @click.self="closeLightbox">
+        <div class="cc-lb-top">
+          <div class="cc-lb-title">
+            <span class="cc-lb-name">{{ currentLightboxItem ? (currentLightboxItem.alt || '图片预览') : '图片预览' }}</span>
+            <span v-if="lightbox.items.length > 1" class="cc-lb-counter">{{ lightbox.index + 1 }} / {{ lightbox.items.length }}</span>
+          </div>
+          <div class="cc-lb-top-actions">
+            <button type="button" class="cc-lb-tool" :class="{ 'is-on': lightbox.zoom }" @click="lightbox.zoom = !lightbox.zoom">{{ lightbox.zoom ? '适应屏幕' : '放大查看' }}</button>
+            <a v-if="currentLightboxItem" class="cc-lb-link" :href="currentLightboxItem.url" target="_blank" rel="noopener noreferrer" @click.stop>原图 ↗</a>
+            <button type="button" class="cc-lb-close" aria-label="关闭图片预览" @click="closeLightbox">✕</button>
+          </div>
+        </div>
+        <div class="cc-lb-stage" @click.self="closeLightbox">
+          <button v-if="lightbox.items.length > 1" type="button" class="cc-lb-nav cc-lb-prev" aria-label="上一张图片" @click.stop="stepLightbox(-1)">‹</button>
+          <div v-if="currentLightboxItem" class="cc-lb-img-box" :class="{ 'is-zoomed': lightbox.zoom }" title="点击切换放大 / 适应屏幕" @click="lightbox.zoom = !lightbox.zoom">
+            <img class="cc-lb-img" :src="currentLightboxItem.url" :alt="currentLightboxItem.alt || '评论图片'">
+          </div>
+          <button v-if="lightbox.items.length > 1" type="button" class="cc-lb-nav cc-lb-next" aria-label="下一张图片" @click.stop="stepLightbox(1)">›</button>
+        </div>
+        <p class="cc-lb-foot">点击图片可切换放大 · ← → 切换 · Esc 或点击空白处关闭</p>
+      </div>
+    </transition>
+
     <transition name="cc-fade">
       <div v-if="toast" class="cc-toast" :class="{ 'cc-toast--action': toastUndo }" role="status">
         <span>{{ toast }}</span>
@@ -723,6 +1070,9 @@ const DEFAULT_RECENT_EMOJIS = ['😄', '👍', '❤️', '🎉', '😂', '🔥',
 const QUICK_EMOJIS = ['😄', '👍', '🎉']
 const DRAFT_PREFIX = 'pxdks-blog-draft:'
 const MY_COMMENTS_KEY = 'pxdks-cc-my-comments'
+const BOOKMARKS_KEY = 'pxdks-cc-bookmarks'
+const SEEN_KEY_PREFIX = 'pxdks-cc-seen:'
+const READ_POS_PREFIX = 'pxdks-cc-lastread:'
 const NICK_POOL = ['晚风', '青柠', '星河', '拾光', '山月', '云间', '听雪', '微光', '木白', '南枝', '半夏', '清野', '眠鹿', '知夏']
 
 // 表情中文 / 拼音 / 英文关键词映射，用于表情面板搜索（按组展开合并，单个表情可命中多组词）
@@ -948,12 +1298,37 @@ export default {
       emojiQuery: '',
       onlyMine: false,
       myCommentIds: [],
+      bookmarkedIds: [],
+      onlyBookmark: false,
+      onlyMentionMe: false,
+      unreadMentionIds: [],
+      unreadHighlightIds: [],
+      inlineMentionOpen: false,
+      inlineMentionQuery: '',
+      inlineMentionIndex: 0,
+      inlineMentionStart: -1,
+      jumpOpen: false,
+      jumpInput: '',
+      selBubble: null,
       nickError: false,
       filterNick: '',
       mentionOpen: false,
       mentionQuery: '',
       mentionIndex: 0,
       mentionStart: -1,
+      inlineReplyFor: null,
+      inlineContent: '',
+      inlineError: '',
+      inlineSubmitting: false,
+      inlineDrafts: {},
+      inlineQuickEmojis: ['😄', '👍', '❤️', '🔥', '🎉'],
+      kbdOpen: false,
+      kbdFocusId: '',
+      threadFocusId: '',
+      threadOwnerOnly: false,
+      lastReadHint: null,
+      lastReadWriteId: '',
+      lightbox: null,
       emojiGroups: [
         {
           key: 'face',
@@ -1014,7 +1389,49 @@ export default {
       return this.effectiveApiBase || this.apiBase
     },
     hasFilter () {
-      return !!this.searchQuery.trim() || this.onlyAuthor || this.onlyMine || !!this.filterNick
+      return !!this.searchQuery.trim() || this.onlyAuthor || this.onlyMine || !!this.filterNick || this.onlyBookmark || this.onlyMentionMe
+    },
+    repliesToMeIds () {
+      const mySet = new Set(this.myCommentIds)
+      const myNick = (this.nick || '').trim()
+      const byId = {}
+      this.comments.forEach(c => { byId[c.id] = c })
+      const out = []
+      this.comments.forEach(c => {
+        if (!c || mySet.has(c.id)) return
+        let hitParent = false
+        if (c.parentId) {
+          if (mySet.has(c.parentId)) hitParent = true
+          else {
+            const p = byId[c.parentId]
+            if (p && p.parentId && mySet.has(p.parentId)) hitParent = true
+          }
+        }
+        const hitAt = myNick.length >= 2 && String(c.content || '').indexOf('@' + myNick) !== -1
+        if (hitParent || hitAt) out.push(c.id)
+      })
+      return out
+    },
+    repliesToMeSet () {
+      return new Set(this.repliesToMeIds)
+    },
+    inlineMentionCandidates () {
+      return this.computeMentionList(this.inlineMentionQuery)
+    },
+    rootTotal () {
+      return buildTree(this.comments).length
+    },
+    participantCount () {
+      const set = new Set()
+      this.comments.forEach(c => { const n = String(c.nick || '').trim(); if (n) set.add(n) })
+      return set.size
+    },
+    hotThreadIds () {
+      return buildTree(this.comments)
+        .filter(r => r.replies.length >= 3)
+        .sort((a, b) => b.replies.length - a.replies.length)
+        .slice(0, 2)
+        .map(r => r.id)
     },
     hotCommentIds () {
       return buildTree(this.comments)
@@ -1024,20 +1441,7 @@ export default {
         .map(r => r.id)
     },
     mentionCandidates () {
-      const q = this.mentionQuery.trim().toLowerCase()
-      const selfNick = this.nick.trim()
-      const ordered = this.comments.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-      const seen = new Set()
-      const out = []
-      for (let i = 0; i < ordered.length; i++) {
-        const name = String(ordered[i].nick || '').trim()
-        if (!name || name === selfNick || seen.has(name)) continue
-        if (q && name.toLowerCase().indexOf(q) === -1) continue
-        seen.add(name)
-        out.push(name)
-        if (out.length >= 6) break
-      }
-      return out
+      return this.computeMentionList(this.mentionQuery)
     },
     emojiTabs () {
       return [{ key: 'recent', icon: '🕒', label: '最近', list: this.recentEmojis }].concat(this.emojiGroups)
@@ -1046,7 +1450,7 @@ export default {
       const roots = buildTree(this.comments)
       const q = this.searchQuery.trim().toLowerCase()
       let out = roots
-      if (q || this.onlyAuthor || this.onlyMine || this.filterNick) {
+      if (q || this.onlyAuthor || this.onlyMine || this.filterNick || this.onlyBookmark || this.onlyMentionMe) {
         out = roots
           .map(root => {
             const rootMatch = this.matchesItem(root, q)
@@ -1054,6 +1458,12 @@ export default {
             return Object.assign({}, root, { replies })
           })
           .filter(root => this.matchesItem(root, q) || root.replies.length > 0)
+      }
+      if (this.threadFocusId) {
+        out = out.filter(r => r.id === this.threadFocusId)
+        if (this.threadOwnerOnly) {
+          out = out.map(r => Object.assign({}, r, { replies: r.replies.filter(x => x.nick === r.nick) }))
+        }
       }
       if (this.sortOrder === 'desc') return out.slice().reverse()
       if (this.sortOrder === 'hot') {
@@ -1072,6 +1482,14 @@ export default {
     },
     replyCount () {
       return this.comments.filter(c => c.parentId).length
+    },
+    mentionNames () {
+      const seen = new Set()
+      this.comments.forEach(c => {
+        const n = String(c.nick || '').trim()
+        if (n) seen.add(n)
+      })
+      return Array.from(seen)
     },
     activeEmojis () {
       const q = this.emojiQuery.trim().toLowerCase()
@@ -1094,6 +1512,20 @@ export default {
     allThreadsClosed () {
       const rootsWithReplies = buildTree(this.comments).filter(r => r.replies.length > 0)
       return rootsWithReplies.length > 0 && rootsWithReplies.every(r => this.closedThreads.includes(r.id))
+    },
+    searchHighlightQuery () {
+      const q = this.searchQuery.trim()
+      if (!q) return ''
+      // 纯字母数字至少 2 个字符才高亮，避免单字母满屏误标；含中文则 1 字即可
+      return q.length >= 2 || /[一-龥]/.test(q) ? q : ''
+    },
+    currentFocusRoot () {
+      if (!this.threadFocusId) return null
+      return buildTree(this.comments).find(r => r.id === this.threadFocusId) || null
+    },
+    currentLightboxItem () {
+      if (!this.lightbox || !this.lightbox.items.length) return null
+      return this.lightbox.items[this.lightbox.index] || null
     }
   },
   created () {
@@ -1115,10 +1547,17 @@ export default {
       this.draftNotice = false
       this.draftSaved = false
       clearTimeout(this.draftTimer)
+    clearTimeout(this._selTimer)
       this.draftTimer = setTimeout(() => this.saveDraftNow(), 350)
     },
     previewMode (val) {
+      if (val) this.selBubble = null
       if (!val) this.$nextTick(() => this.autoGrowEditor())
+    },
+    inlineContent (val) {
+      if (this.inlineReplyFor && this.inlineReplyFor.id) {
+        this.inlineDrafts[this.inlineReplyFor.id] = val
+      }
     },
     isShowComments (val) {
       if (val && !this.loaded) this.loadComments()
@@ -1131,6 +1570,8 @@ export default {
       if (Array.isArray(savedRecent) && savedRecent.length) this.recentEmojis = savedRecent.slice(0, 18)
       const savedMine = JSON.parse(localStorage.getItem(MY_COMMENTS_KEY) || '[]')
       if (Array.isArray(savedMine)) this.myCommentIds = savedMine.filter(id => typeof id === 'string' && id)
+      const savedBm = JSON.parse(localStorage.getItem(BOOKMARKS_KEY) || '[]')
+      if (Array.isArray(savedBm)) this.bookmarkedIds = savedBm.filter(id => typeof id === 'string' && id)
     } catch (error) {
       this.nick = this.nick || ''
     }
@@ -1140,7 +1581,10 @@ export default {
     document.addEventListener('keydown', this.handleDocKeydown)
     window.addEventListener('hashchange', this.checkHashAnchor)
     window.addEventListener('scroll', this.onWindowScroll, { passive: true })
-    window.addEventListener('resize', this.onWindowScroll)
+    window.addEventListener('resize', this.onWindowResize)
+    document.addEventListener('selectionchange', this.onSelectionChange)
+    this.readTrackReady = false
+    this._readTrackTimer = setTimeout(() => { this.readTrackReady = true }, 4000)
     if (this.isShowComments) this.loadComments()
   },
   beforeDestroy () {
@@ -1149,6 +1593,19 @@ export default {
     window.removeEventListener('hashchange', this.checkHashAnchor)
     window.removeEventListener('scroll', this.onWindowScroll)
     window.removeEventListener('resize', this.onWindowScroll)
+    window.removeEventListener('resize', this.onWindowResize)
+    document.removeEventListener('selectionchange', this.onSelectionChange)
+    if (this._bodyOverflowBeforeLb !== undefined && typeof document !== 'undefined') {
+      document.body.style.overflow = this._bodyOverflowBeforeLb
+      this._bodyOverflowBeforeLb = undefined
+    }
+    if (this._lightboxDomEl && this._lightboxDomEl.parentNode === document.body) {
+      this.lightbox = null
+      document.body.removeChild(this._lightboxDomEl)
+    }
+    this._lightboxDomEl = null
+    clearTimeout(this._readTrackTimer)
+    clearTimeout(this.readSaveTimer)
     clearTimeout(this.draftTimer)
     clearTimeout(this.toastTimer)
     clearTimeout(this.refTimer)
@@ -1163,15 +1620,66 @@ export default {
         if (!target.closest('.cc-format-wrap')) this.formatOpen = false
         if (!target.closest('.cc-more-wrap')) this.menuFor = ''
         if (!target.closest('.cc-mention-pop') && !target.closest('.cc-content')) this.mentionOpen = false
+        if (!target.closest('.cc-kbd-wrap')) this.kbdOpen = false
+        if (!target.closest('.cc-mention-pop') && !target.closest('.cc-inline-textarea')) this.inlineMentionOpen = false
+        if (!target.closest('.cc-jump-wrap')) this.jumpOpen = false
       }
     },
     handleDocKeydown (e) {
-      if (e.key !== 'Escape') return
-      this.mentionOpen = false
-      this.emojiOpen = false
-      this.formatOpen = false
-      this.menuFor = ''
-      this.refPreview = null
+      if (this.lightbox) {
+        if (e.key === 'Escape') { e.preventDefault(); this.closeLightbox(); return }
+        if (e.key === 'ArrowLeft') { e.preventDefault(); this.stepLightbox(-1); return }
+        if (e.key === 'ArrowRight') { e.preventDefault(); this.stepLightbox(1); return }
+        return
+      }
+      if (e.key === 'Escape') {
+        this.mentionOpen = false
+        this.inlineMentionOpen = false
+        this.emojiOpen = false
+        this.formatOpen = false
+        this.menuFor = ''
+        this.refPreview = null
+        this.kbdOpen = false
+        this.jumpOpen = false
+        this.selBubble = null
+        this.kbdFocusId = ''
+        if (this.inlineReplyFor) this.cancelInlineReply()
+        else if (this.threadFocusId) this.exitThreadFocus()
+        return
+      }
+      if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+      const target = e.target
+      const tag = target && target.tagName ? String(target.tagName).toUpperCase() : ''
+      const isTyping = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)
+      if (isTyping) return
+      if (e.key === 's' || e.key === 'S') {
+        e.preventDefault()
+        this.focusSearchInput()
+      } else if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault()
+        this.focusComposer()
+      } else if (e.key === 'j' || e.key === 'J') {
+        e.preventDefault()
+        this.stepFloor(1)
+      } else if (e.key === 'k' || e.key === 'K') {
+        e.preventDefault()
+        this.stepFloor(-1)
+      } else if (e.key === 'h' || e.key === 'H') {
+        e.preventDefault()
+        this.kbdOpen = !this.kbdOpen
+      } else if (e.key === 'g' || e.key === 'G') {
+        e.preventDefault()
+        this.toggleJumpPop()
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault()
+        const target = this.kbdFocusId ? this.comments.find(c => c.id === this.kbdFocusId) : null
+        if (target) this.enterThreadFocus(target)
+        else this.showToast('先用 J / K 选中一楼，再按 F 只看该楼讨论')
+      }
+    },
+    onWindowResize () {
+      this.hideSelBubble()
+      this.onWindowScroll()
     },
     isThreadClosed (item) {
       return this.closedThreads.includes(item.id)
@@ -1215,6 +1723,10 @@ export default {
         root = byId.get(root.parentId)
       }
       const rootId = root ? root.id : target.id
+      if (this.threadFocusId && this.threadFocusId !== rootId) {
+        this.threadFocusId = ''
+        this.threadOwnerOnly = false
+      }
       const closedIdx = this.closedThreads.indexOf(rootId)
       if (closedIdx >= 0) this.closedThreads.splice(closedIdx, 1)
       if (target.parentId) this.ensureThreadOpen(target)
@@ -1282,6 +1794,8 @@ export default {
     matchesItem (item, q) {
       if (this.onlyAuthor && !this.isAuthor(item.nick)) return false
       if (this.onlyMine && !this.isMine(item.id)) return false
+      if (this.onlyBookmark && !this.isBookmarked(item.id)) return false
+      if (this.onlyMentionMe && !this.repliesToMeSet.has(item.id)) return false
       if (this.filterNick && String(item.nick || '').trim() !== this.filterNick) return false
       if (q) {
         const hay = (String(item.nick || '') + ' ' + String(item.content || '')).toLowerCase()
@@ -1293,7 +1807,127 @@ export default {
       this.searchQuery = ''
       this.onlyAuthor = false
       this.onlyMine = false
+      this.onlyBookmark = false
+      this.onlyMentionMe = false
       this.filterNick = ''
+      this.threadFocusId = ''
+      this.threadOwnerOnly = false
+    },
+    toggleOnlyMentionMe () {
+      this.onlyMentionMe = !this.onlyMentionMe
+      if (this.onlyMentionMe) {
+        this.unreadMentionIds = []
+        this.menuFor = ''
+        this.formatOpen = false
+      } else {
+        this.unreadHighlightIds = []
+      }
+    },
+    computeMentionList (query) {
+      const q = String(query || '').trim().toLowerCase()
+      const selfNick = this.nick.trim()
+      const ordered = this.comments.slice().sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      const seen = new Set()
+      const out = []
+      for (let i = 0; i < ordered.length; i++) {
+        const name = String(ordered[i].nick || '').trim()
+        if (!name || name === selfNick || seen.has(name)) continue
+        if (q && name.toLowerCase().indexOf(q) === -1) continue
+        seen.add(name)
+        out.push(name)
+        if (out.length >= 6) break
+      }
+      return out
+    },
+    trackSeenComments (list, isRefresh) {
+      if (!this.pagePath) return
+      const key = SEEN_KEY_PREFIX + this.pagePath
+      const ids = (Array.isArray(list) ? list : []).map(c => c.id).filter(Boolean)
+      let prev = null
+      try { prev = JSON.parse(localStorage.getItem(key) || 'null') } catch (e) { prev = null }
+      if (!Array.isArray(prev)) {
+        try { localStorage.setItem(key, JSON.stringify(ids.slice(-600))) } catch (e) {}
+        return
+      }
+      const prevSet = new Set(prev)
+      const newIds = ids.filter(id => !prevSet.has(id))
+      const nextStored = prev.concat(newIds).slice(-600)
+      try { localStorage.setItem(key, JSON.stringify(nextStored)) } catch (e) {}
+      if (!newIds.length) return
+      const newSet = new Set(newIds)
+      const related = this.repliesToMeIds.filter(id => newSet.has(id))
+      if (!related.length) return
+      this.unreadHighlightIds = Array.from(new Set(this.unreadHighlightIds.concat(related)))
+      if (!this.onlyMentionMe) {
+        this.unreadMentionIds = Array.from(new Set(this.unreadMentionIds.concat(related)))
+      }
+    },
+    isBookmarked (id) {
+      return !!id && this.bookmarkedIds.includes(id)
+    },
+    toggleBookmark (id) {
+      if (!id) return
+      this.menuFor = ''
+      if (this.isBookmarked(id)) {
+        this.bookmarkedIds = this.bookmarkedIds.filter(bid => bid !== id)
+        this.showToast('已取消收藏')
+      } else {
+        this.bookmarkedIds = [id].concat(this.bookmarkedIds).slice(0, 300)
+        this.showToast('已收藏本楼（仅保存在本机浏览器）')
+      }
+      try { localStorage.setItem(BOOKMARKS_KEY, JSON.stringify(this.bookmarkedIds)) } catch (e) {}
+    },
+    async copyMarkdownQuote (item) {
+      this.menuFor = ''
+      const url = window.location.origin + window.location.pathname + '#cc-' + item.id
+      const floor = this.floorMap[item.id]
+      const label = item.nick + (floor ? ' 的第 ' + floor + ' 楼' : '')
+      const body = String(this.displayContent(item.content) || '').split('\n').map(l => '> ' + l).join('\n')
+      const md = '> **' + label + '**\n>\n' + body + '\n\n[' + label + '的原评论](' + url + ')'
+      const ok = await this.copyText(md)
+      this.showToast(ok ? '已复制 Markdown 引用格式' : '复制失败，请手动复制')
+    },
+    toggleJumpPop () {
+      this.jumpOpen = !this.jumpOpen
+      this.kbdOpen = false
+      this.menuFor = ''
+      if (this.jumpOpen) {
+        this.$nextTick(() => {
+          const inp = this.$el && this.$el.querySelector('.cc-jump-input')
+          if (inp) inp.focus()
+        })
+      }
+    },
+    jumpToFloor (val) {
+      const total = this.rootTotal
+      const n = parseInt(String(val || '').trim(), 10)
+      if (!n || n < 1 || n > total) {
+        this.showToast('本帖共 ' + total + ' 楼，请输入 1–' + total + ' 之间的楼层号')
+        return
+      }
+      const roots = buildTree(this.comments)
+      const target = roots[n - 1]
+      if (!target) return
+      this.jumpOpen = false
+      this.jumpInput = ''
+      this.clearFilters()
+      this.jumpToComment(target.id)
+    },
+    jumpToLastFloor () {
+      if (this.rootTotal) this.jumpToFloor(this.rootTotal)
+    },
+    jumpToTopFloor () {
+      const roots = buildTree(this.comments).slice().sort((a, b) =>
+        (Number(b.likes) || 0) - (Number(a.likes) || 0) || b.replies.length - a.replies.length
+      )
+      if (!roots.length) return
+      const id = roots[0].id
+      const floor = this.floorMap[id] || 1
+      this.jumpOpen = false
+      this.jumpInput = ''
+      this.clearFilters()
+      this.jumpToComment(id)
+      this.showToast('已跳到点赞最多的第 ' + floor + ' 楼')
     },
     filterByNick (nick) {
       const name = String(nick || '').trim()
@@ -1402,6 +2036,7 @@ export default {
       raf(() => {
         this.scrollTicking = false
         this.updateFloatBar()
+        this.trackReadPosition()
       })
     },
     updateFloatBar () {
@@ -1421,13 +2056,16 @@ export default {
       this.floatBarVisible = tRect.bottom < 76 && lRect.bottom > 160
     },
     visibleReplies (item) {
-      const list = item.replies || []
+      let list = item.replies || []
+      if (this.threadFocusId === item.id && this.threadOwnerOnly) {
+        list = list.filter(r => r.nick === item.nick)
+      }
       if (this.isThreadClosed(item)) return []
       if (this.hasFilter || this.isThreadOpen(item)) return list
       return list.slice(0, 3)
     },
     isThreadOpen (item) {
-      return this.openThreads.includes(item.id) || this.hasFilter
+      return this.openThreads.includes(item.id) || this.hasFilter || this.threadFocusId === item.id
     },
     toggleThread (id) {
       const i = this.openThreads.indexOf(id)
@@ -1558,8 +2196,40 @@ export default {
     },
     quoteComment (item) {
       this.menuFor = ''
-      this.quoteTextIntoEditor(item)
-      this.startReply(item)
+      const plain = this.displayContent(item.content).replace(/\s+/g, ' ').trim()
+      const snippet = plain.length > 72 ? plain.slice(0, 72) + '…' : plain
+      const quote = '> @' + item.nick + '：' + snippet + '\n'
+      const current = this.inlineReplyFor && this.inlineReplyFor.id === item.id ? this.inlineContent : (this.inlineDrafts[item.id] || '')
+      this.openInlineReply(item, true)
+      if (!current.includes(quote.trim())) {
+        this.inlineContent = quote + current
+      }
+      this.$nextTick(() => {
+        const ta = this.$el && this.$el.querySelector('.cc-inline-textarea')
+        if (ta && ta.setSelectionRange) {
+          try { ta.setSelectionRange(quote.length, quote.length) } catch (e) {}
+        }
+      })
+    },
+    focusSearchInput () {
+      const input = this.$el && this.$el.querySelector('.cc-search-input')
+      if (input) {
+        input.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        input.focus()
+      }
+    },
+    stepFloor (dir) {
+      const ids = this.displayTree.map(r => r.id)
+      if (!ids.length) return
+      let idx = ids.indexOf(this.kbdFocusId)
+      if (idx === -1) idx = dir > 0 ? -1 : 0
+      const next = Math.max(0, Math.min(ids.length - 1, idx + dir))
+      const id = ids[next]
+      this.kbdFocusId = id
+      this.$nextTick(() => {
+        const el = document.getElementById('cc-' + id)
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
     },
     quoteTextIntoEditor (item) {
       const plain = this.displayContent(item.content).replace(/\s+/g, ' ').trim()
@@ -1660,6 +2330,351 @@ export default {
         try { editor.setSelectionRange(lineStart, lineStart + nextBlock.length) } catch (e) {}
       })
     },
+    insertImage () {
+      this.formatOpen = false
+      if (this.previewMode) this.previewMode = false
+      const editor = this.$refs.editor
+      const content = this.content || ''
+      const start = editor && typeof editor.selectionStart === 'number' ? Math.min(editor.selectionStart, content.length) : content.length
+      const end = editor && typeof editor.selectionEnd === 'number' ? Math.min(editor.selectionEnd, content.length) : content.length
+      const selected = content.slice(start, end).trim()
+      let alt = '图片描述'
+      let url = 'https://'
+      if (/^https?:\/\//i.test(selected)) {
+        alt = '图片'
+        url = selected
+      } else if (selected) {
+        alt = selected.replace(/[\[\]\n]/g, '').slice(0, 40) || '图片描述'
+      }
+      const insert = '![' + alt + '](' + url + ')'
+      if (content.length - (end - start) + insert.length > 2000) {
+        this.formError = '评论内容请控制在 2000 字以内'
+        return
+      }
+      this.formError = ''
+      this.content = content.slice(0, start) + insert + content.slice(end)
+      this.$nextTick(() => {
+        if (!editor) return
+        editor.focus()
+        try {
+          // 光标落在括号内的地址处并选中默认 https://，用户粘贴图片链接即可直接替换
+          const urlStart = start + alt.length + 4
+          editor.setSelectionRange(urlStart, urlStart + url.length)
+        } catch (e) {}
+      })
+    },
+    onImageClick (payload) {
+      if (!payload || !payload.url) return
+      const items = []
+      const seenUrl = new Set()
+      const pushImg = (url, alt) => {
+        if (!url || seenUrl.has(url)) return
+        seenUrl.add(url)
+        items.push({ url, alt: alt || '' })
+      }
+      const re = /!\[([^\]\n]{0,80})\]\((https?:\/\/[^\s()<>]{1,500})\)/g
+      const collect = text => {
+        const s = this.displayContent(text)
+        let m
+        re.lastIndex = 0
+        while ((m = re.exec(s)) !== null) pushImg(m[2], m[1])
+      }
+      this.displayTree.forEach(root => {
+        collect(root.content)
+        ;(root.replies || []).forEach(r => collect(r.content))
+      })
+      pushImg(payload.url, payload.alt)
+      let index = items.findIndex(it => it.url === payload.url)
+      if (index < 0) index = 0
+      if (this._bodyOverflowBeforeLb === undefined) {
+        this._bodyOverflowBeforeLb = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+      }
+      this.selBubble = null
+      this.lightbox = { items, index, zoom: false }
+      // 挂到 body 顶层，避免被文章容器的层叠上下文或看板娘压住
+      this.$nextTick(() => {
+        const el = this.$refs.lightboxEl
+        if (el && el.parentNode !== document.body) {
+          document.body.appendChild(el)
+          this._lightboxDomEl = el
+        }
+      })
+    },
+    closeLightbox () {
+      this.lightbox = null
+      this._lightboxDomEl = null
+      if (this._bodyOverflowBeforeLb !== undefined) {
+        document.body.style.overflow = this._bodyOverflowBeforeLb
+        this._bodyOverflowBeforeLb = undefined
+      }
+    },
+    stepLightbox (dir) {
+      if (!this.lightbox || !this.lightbox.items.length) return
+      const len = this.lightbox.items.length
+      this.lightbox.index = (this.lightbox.index + dir + len) % len
+      this.lightbox.zoom = false
+    },
+    enterThreadFocus (itemOrId) {
+      const comment = typeof itemOrId === 'string' ? this.comments.find(c => c.id === itemOrId) : itemOrId
+      if (!comment) return
+      this.menuFor = ''
+      const rootId = this.revealComment(comment) || comment.id
+      this.clearFilters()
+      this.threadFocusId = rootId
+      this.threadOwnerOnly = false
+      this.sortOrder = 'asc'
+      this.ensureThreadOpen(Object.assign({}, comment, { parentId: rootId }))
+      this.closedThreads = this.closedThreads.filter(id => id !== rootId)
+      this.openThreads = Array.from(new Set(this.openThreads.concat(rootId)))
+      this.$nextTick(() => {
+        const list = this.$el && this.$el.querySelector('.cc-list')
+        if (list) list.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      })
+      this.showToast('已进入第 ' + (this.floorMap[rootId] || '') + ' 楼单楼讨论，按 Esc 退出')
+    },
+    exitThreadFocus () {
+      this.threadFocusId = ''
+      this.threadOwnerOnly = false
+    },
+    replyToFocusRoot () {
+      if (!this.currentFocusRoot) return
+      const root = this.currentFocusRoot
+      const id = root.id
+      this.openInlineReply(root, true)
+      this.$nextTick(() => {
+        const el = document.getElementById('cc-' + id)
+        if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      })
+    },
+    rootIdOf (comment) {
+      if (!comment) return ''
+      const byId = new Map(this.comments.map(c => [c.id, c]))
+      let cur = comment
+      const seen = new Set()
+      while (cur.parentId && byId.has(cur.parentId) && !seen.has(cur.id)) {
+        seen.add(cur.id)
+        cur = byId.get(cur.parentId)
+      }
+      return cur.id
+    },
+    writeReadPosition (comment, silent) {
+      const rootId = this.rootIdOf(comment)
+      if (!rootId) return
+      this.lastReadWriteId = rootId
+      try { localStorage.setItem(READ_POS_PREFIX + this.pagePath, JSON.stringify({ id: rootId, at: Date.now() })) } catch (e) {}
+      if (!silent) this.showToast('已记住阅读位置：第 ' + (this.floorMap[rootId] || '') + ' 楼')
+    },
+    markReadPosition (item) {
+      this.menuFor = ''
+      this.writeReadPosition(item, false)
+    },
+    checkLastReadHint () {
+      if (!this.comments.length || typeof window === 'undefined') return
+      let entry = null
+      try { entry = JSON.parse(localStorage.getItem(READ_POS_PREFIX + this.pagePath) || 'null') } catch (e) {}
+      if (!entry || !entry.id) return
+      this.lastReadWriteId = entry.id
+      if (Date.now() - Number(entry.at || 0) > 30 * 24 * 3600 * 1000) return
+      const target = this.comments.find(c => c.id === entry.id)
+      if (!target) return
+      const roots = buildTree(this.comments)
+      const rootIdx = roots.findIndex(r => r.id === target.id)
+      // 第一楼本身就在顶部，没必要弹出续读提示
+      if (rootIdx <= 0) return
+      const freshCount = this.comments.filter(c => String(c.createdAt || '') > String(target.createdAt || '')).length
+      this.lastReadHint = { id: target.id, floor: this.floorMap[target.id] || rootIdx + 1, freshCount }
+    },
+    resumeLastRead () {
+      if (!this.lastReadHint) return
+      const id = this.lastReadHint.id
+      this.lastReadHint = null
+      this.jumpToComment(id)
+    },
+    trackReadPosition () {
+      if (!this.readTrackReady || this.loading || this.fallback || this.hasFilter || this.threadFocusId || !this.$el) return
+      const now = Date.now()
+      if (now - (this._lastReadSaveTs || 0) < 900) return
+      const listEl = this.$el.querySelector('.cc-list')
+      if (!listEl) return
+      const line = window.innerHeight * 0.38
+      const listRect = listEl.getBoundingClientRect()
+      if (listRect.top > line || listRect.bottom < line) return
+      const items = listEl.querySelectorAll(':scope > .cc-item')
+      if (!items.length) return
+      let currentId = ''
+      for (let i = 0; i < items.length; i++) {
+        const r = items[i].getBoundingClientRect()
+        if (r.bottom > line) { currentId = items[i].id.replace(/^cc-/, ''); break }
+      }
+      if (!currentId || currentId === this.lastReadWriteId) return
+      const target = this.comments.find(c => c.id === currentId)
+      if (!target) return
+      this._lastReadSaveTs = now
+      this.writeReadPosition(target, true)
+    },
+    insertTable () {
+      this.formatOpen = false
+      if (this.previewMode) this.previewMode = false
+      const template = '| 项目 | 优点 | 适合场景 |\n| --- | --- | --- |\n| 方案 A | 上手快 | 日常记录 |\n| 方案 B | 自定义强 | 深度折腾 |'
+      const editor = this.$refs.editor
+      const content = this.content || ''
+      const start = editor && typeof editor.selectionStart === 'number' ? Math.min(editor.selectionStart, content.length) : content.length
+      const end = editor && typeof editor.selectionEnd === 'number' ? Math.min(editor.selectionEnd, content.length) : content.length
+      const beforePad = start > 0 && !content.slice(0, start).endsWith('\n') ? '\n\n' : ''
+      const afterPad = end < content.length && !content.slice(end).startsWith('\n') ? '\n\n' : '\n'
+      const insert = beforePad + template + afterPad
+      if (content.length - (end - start) + insert.length > 2000) {
+        this.formError = '评论内容请控制在 2000 字以内'
+        return
+      }
+      this.formError = ''
+      this.selBubble = null
+      this.content = content.slice(0, start) + insert + content.slice(end)
+      this.$nextTick(() => {
+        if (!editor) return
+        editor.focus()
+        const cellStart = start + beforePad.length + 2
+        try { editor.setSelectionRange(cellStart, cellStart + 2) } catch (e) {}
+      })
+    },
+    onSelectionChange () {
+      clearTimeout(this._selTimer)
+      this._selTimer = setTimeout(() => this.syncSelectionBubble(), 30)
+    },
+    syncSelectionBubble () {
+      if (this.previewMode || this.submitting) { this.selBubble = null; return }
+      const ed = this.$refs.editor
+      if (!ed || document.activeElement !== ed) { this.selBubble = null; return }
+      const start = ed.selectionStart
+      const end = ed.selectionEnd
+      if (typeof start !== 'number' || typeof end !== 'number' || end - start < 1) {
+        this.selBubble = null
+        return
+      }
+      const area = this.$refs.emojiArea
+      if (!area) { this.selBubble = null; return }
+      try {
+        const style = window.getComputedStyle(ed)
+        const mirror = document.createElement('div')
+        const props = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'lineHeight', 'letterSpacing', 'textTransform', 'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderLeftWidth', 'borderRightWidth']
+        mirror.style.position = 'absolute'
+        mirror.style.left = '-9999px'
+        mirror.style.top = '0'
+        mirror.style.height = 'auto'
+        mirror.style.boxSizing = 'border-box'
+        mirror.style.width = ed.offsetWidth + 'px'
+        mirror.style.whiteSpace = 'pre-wrap'
+        mirror.style.wordWrap = 'break-word'
+        mirror.style.visibility = 'hidden'
+        props.forEach(p => { mirror.style[p] = style[p] })
+        mirror.textContent = ed.value.slice(0, start)
+        const marker = document.createElement('span')
+        marker.textContent = '​'
+        mirror.appendChild(marker)
+        document.body.appendChild(mirror)
+        const cx = marker.offsetLeft
+        const cy = marker.offsetTop
+        document.body.removeChild(mirror)
+
+        const areaRect = area.getBoundingClientRect()
+        const edRect = ed.getBoundingClientRect()
+        const lineH = parseFloat(style.lineHeight) || 24
+        const localY = cy - ed.scrollTop
+        if (localY < -4 || localY + lineH > ed.clientHeight + 4) {
+          this.selBubble = null
+          return
+        }
+        const caretX = (edRect.left - areaRect.left) + cx - ed.scrollLeft
+        const caretTop = (edRect.top - areaRect.top) + localY
+        const bubbleW = 284
+        const maxX = Math.max(8, area.clientWidth - bubbleW - 8)
+        const x = Math.round(Math.max(8, Math.min(maxX, caretX - 10)))
+        let y = Math.round(caretTop - 40)
+        if (y < 2) y = Math.round(caretTop + lineH + 8)
+        this._selRange = [start, end]
+        this.selBubble = { x, y }
+        this.$nextTick(() => {
+          if (!this.selBubble || !area) return
+          const el = area.querySelector('.cc-sel-bubble')
+          if (!el) return
+          const realW = el.offsetWidth || bubbleW
+          const maxRealX = Math.max(8, area.clientWidth - realW - 8)
+          const clampedX = Math.round(Math.max(8, Math.min(maxRealX, caretX - 10)))
+          if (clampedX !== this.selBubble.x) this.selBubble = { x: clampedX, y: this.selBubble.y }
+        })
+      } catch (e) {
+        this.selBubble = null
+      }
+    },
+    hideSelBubble () {
+      this.selBubble = null
+    },
+    applySelFormat (kind) {
+      const ed = this.$refs.editor
+      const range = this._selRange
+      this.selBubble = null
+      if (!ed || !range) return
+      this.previewMode = false
+      ed.focus()
+      try { ed.setSelectionRange(range[0], range[1]) } catch (e) {}
+      if (kind === 'bold') this.wrapSelection('**', '**', '加粗文字')
+      else if (kind === 'italic') this.wrapSelection('*', '*', '斜体文字')
+      else if (kind === 'del') this.wrapSelection('~~', '~~', '删除线文字')
+      else if (kind === 'code') this.wrapSelection('`', '`', 'code')
+      else if (kind === 'link') this.wrapSelection('[', '](https://)', '链接文字')
+      else if (kind === 'mark') this.wrapSelection('==', '==', '高亮文字')
+      else if (kind === 'quote') this.prefixLines('> ')
+      else if (kind === 'image') { this.insertImage(); return }
+      this.$nextTick(() => { this.selBubble = null })
+    },
+    handleTabIndent () {
+      const ed = this.$refs.editor
+      if (!ed) return false
+      const content = this.content || ''
+      const start = ed.selectionStart
+      const end = ed.selectionEnd
+      if (start === end) {
+        if (content.length + 2 > 2000) return true
+        this.content = content.slice(0, start) + '  ' + content.slice(end)
+        this.$nextTick(() => { try { ed.setSelectionRange(start + 2, start + 2) } catch (e) {} })
+        return true
+      }
+      const lineStart = content.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+      const nl = content.indexOf('\n', end)
+      const lineEnd = nl === -1 ? content.length : nl
+      const block = content.slice(lineStart, lineEnd)
+      const lines = block.split('\n')
+      const next = lines.map(l => '  ' + l).join('\n')
+      if (content.length - block.length + next.length > 2000) return true
+      this.content = content.slice(0, lineStart) + next + content.slice(lineEnd)
+      this.$nextTick(() => { try { ed.setSelectionRange(start + 2, end + lines.length * 2) } catch (e) {} })
+      return true
+    },
+    handleSmartEnter () {
+      const ed = this.$refs.editor
+      if (!ed || ed.selectionStart !== ed.selectionEnd) return false
+      const pos = ed.selectionStart
+      const content = this.content || ''
+      const beforeAll = content.slice(0, pos)
+      const fences = (beforeAll.match(/^```/gm) || []).length
+      if (fences % 2 === 1) return false
+      const lineStart = content.lastIndexOf('\n', Math.max(0, pos - 1)) + 1
+      const lineBefore = content.slice(lineStart, pos)
+      const m = /^(\s*(?:[-*]|\d+\.)\s+)(.*)$/.exec(lineBefore) || /^(\s*>\s?)(.*)$/.exec(lineBefore)
+      if (!m) return false
+      if (!m[2].trim()) {
+        if (content.length - (pos - lineStart) < 0) return true
+        this.content = content.slice(0, lineStart) + content.slice(pos)
+        this.$nextTick(() => { try { ed.setSelectionRange(lineStart, lineStart) } catch (e) {} })
+        return true
+      }
+      const marker = m[1]
+      if (content.length + marker.length + 1 > 2000) return true
+      this.content = content.slice(0, pos) + '\n' + marker + content.slice(pos)
+      this.$nextTick(() => { try { ed.setSelectionRange(pos + 1 + marker.length, pos + 1 + marker.length) } catch (e) {} })
+      return true
+    },
     insertHr () {
       this.formatOpen = false
       if (this.previewMode) this.previewMode = false
@@ -1709,6 +2724,14 @@ export default {
         else if (this.replyTo) this.cancelReply()
         return
       }
+      if (!mod && e.key === 'Tab') {
+        if (this.handleTabIndent()) e.preventDefault()
+        return
+      }
+      if (!mod && e.key === 'Enter') {
+        if (this.handleSmartEnter()) e.preventDefault()
+        return
+      }
       if (mod && e.key === 'Enter') {
         e.preventDefault()
         this.submit()
@@ -1730,6 +2753,17 @@ export default {
     },
     needsFold (text) {
       return String(text || '').length > 320
+    },
+    textClampClass (item) {
+      const text = item && item.content ? item.content : ''
+      const collapsed = !!item && this.needsFold(text) && !this.expandedIds.includes(item.id)
+      // 含代码块 / 图片 / 表格的评论不能用 -webkit-line-clamp（块级子元素会被挤压重叠），改用高度渐隐
+      const rich = /```|!\[|^\s*\|/m.test(text)
+      return {
+        'is-collapsed': collapsed && !rich,
+        'is-block-collapsed': collapsed && rich,
+        'cc-text--emoji-only': this.isEmojiOnlyContent(text)
+      }
     },
     toggleExpand (id) {
       const i = this.expandedIds.indexOf(id)
@@ -1789,6 +2823,9 @@ export default {
       this.formatOpen = false
       this.menuFor = ''
       this.mentionOpen = false
+      this.inlineMentionOpen = false
+      this.unreadMentionIds = []
+      this.unreadHighlightIds = []
       this.previewMode = false
       this.expandedIds = []
       this.openThreads = []
@@ -1800,6 +2837,8 @@ export default {
       this.floatBarDismissed = false
       this.floatBarVisible = false
       this.clearFilters()
+      this.lastReadHint = null
+      if (this.lightbox) this.closeLightbox()
       this.newId = ''
       this.comments = []
       this.loaded = false
@@ -1818,6 +2857,10 @@ export default {
         const data = await fetchCommunity(this.baseUrl, this.pagePath)
         if (token !== this.loadToken) return
         this.comments = this.normalizeComments(Array.isArray(data.comments) ? data.comments : [])
+        this.$nextTick(() => {
+          this.trackSeenComments(this.comments, false)
+          this.checkLastReadHint()
+        })
       this.fallback = false
       this.loaded = true
       this.floatBarDismissed = false
@@ -1834,6 +2877,10 @@ export default {
             const fallbackData = await fetchCommunity(this.baseUrl, this.pagePath)
             if (token !== this.loadToken) return
             this.comments = this.normalizeComments(Array.isArray(fallbackData.comments) ? fallbackData.comments : [])
+            this.$nextTick(() => {
+              this.trackSeenComments(this.comments, false)
+              this.checkLastReadHint()
+            })
             this.fallback = false
             this.loaded = true
             return
@@ -1862,6 +2909,7 @@ export default {
         this.comments = nextList
         this.fallback = false
         const fresh = nextList.filter(c => !oldIds.has(c.id)).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+        this.trackSeenComments(nextList, true)
         if (fresh.length) {
           this.newCommentIds = fresh.map(c => c.id)
           this.showToast('收到 ' + fresh.length + ' 条新评论')
@@ -1976,23 +3024,274 @@ export default {
       }
     },
     startReply (comment) {
+      if (!comment) return
+      if (this.inlineReplyFor && this.inlineReplyFor.id === comment.id) {
+        this.cancelInlineReply()
+        return
+      }
+      this.openInlineReply(comment, false)
+    },
+    openInlineReply (comment, force) {
+      if (!comment) return
+      if (!force && this.inlineReplyFor && this.inlineReplyFor.id === comment.id) return
       this.menuFor = ''
       this.formatOpen = false
-      this.previewMode = false
-      const plain = this.displayContent(comment.content).replace(/\s+/g, ' ').trim()
-      this.replyTo = {
-        id: comment.id,
-        nick: comment.nick,
-        snippet: plain.length > 56 ? plain.slice(0, 56) + '…' : plain
+      this.emojiOpen = false
+      this.refPreview = null
+      const nextDraft = this.inlineDrafts[comment.id] !== undefined ? this.inlineDrafts[comment.id] : ''
+      if (this.inlineReplyFor && this.inlineReplyFor.id !== comment.id) {
+        this.inlineDrafts[this.inlineReplyFor.id] = this.inlineContent
       }
-      this.formError = ''
+      this.inlineReplyFor = { id: comment.id, nick: comment.nick }
+      this.inlineContent = nextDraft
+      this.inlineError = ''
+      // 确保所在楼展开、回复列表未被折叠或截断
+      this.revealComment(comment)
+      const byId = new Map(this.comments.map(c => [c.id, c]))
+      let root = byId.get(comment.id) || comment
+      const seen = new Set()
+      while (root && root.parentId && byId.has(root.parentId) && !seen.has(root.id)) {
+        seen.add(root.id)
+        root = byId.get(root.parentId)
+      }
+      const rootId = root ? root.id : comment.id
+      const ci = this.closedThreads.indexOf(rootId)
+      if (ci >= 0) this.closedThreads.splice(ci, 1)
+      if (comment.parentId && !this.openThreads.includes(rootId)) this.openThreads.push(rootId)
+      this.$nextTick(() => {
+        const box = this.$el && this.$el.querySelector('.cc-inline-box[data-inline-for="' + comment.id + '"]')
+        if (box && box.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        const ta = box && box.querySelector('.cc-inline-textarea')
+        if (ta && ta.focus) ta.focus({ preventScroll: true })
+      })
+    },
+    cancelInlineReply () {
+      if (this.inlineReplyFor && this.inlineReplyFor.id && this.inlineContent.trim()) {
+        this.inlineDrafts[this.inlineReplyFor.id] = this.inlineContent
+      }
+      this.inlineReplyFor = null
+      this.inlineError = ''
+      this.inlineMentionOpen = false
+    },
+    exportCommentsMarkdown () {
+      if (!this.comments.length) {
+        this.showToast('当前还没有可导出的评论')
+        return
+      }
+      const pad = n => String(n).padStart(2, '0')
+      const fmtFull = iso => {
+        const d = new Date(iso)
+        if (isNaN(d.getTime())) return String(iso || '')
+        return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes())
+      }
+      const roots = buildTree(this.comments)
+      const ordered = roots.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
+      const title = (document.title || '博客文章').split(' - ')[0].split('|')[0].trim()
+      const lines = [
+        '# ' + title + ' · 评论区存档',
+        '',
+        '> 来源：' + location.href.split('#')[0],
+        '> 导出时间：' + fmtFull(new Date().toISOString()) + ' · 共 ' + this.comments.length + ' 条评论（' + ordered.length + ' 楼主楼）',
+        ''
+      ]
+      const renderOne = (c, headingPrefix, floorTag) => {
+        const tags = [floorTag, this.isAuthor(c.nick) ? '作者' : '', this.isMine(c.id) ? '我' : ''].filter(Boolean)
+        lines.push(headingPrefix + ' ' + (c.nick || '匿名') + (tags.length ? '（' + tags.join(' · ') + '）' : ''))
+        lines.push('')
+        lines.push('- 时间：' + fmtFull(c.createdAt))
+        lines.push('- 归属地：' + this.locationText(c.location) + ' ｜ 设备：' + this.deviceText(c.device) + ' ｜ 点赞：' + (Number(c.likes) || 0))
+        lines.push('')
+        lines.push(String(c.content || '').trim())
+        lines.push('')
+      }
+      ordered.forEach((root, idx) => {
+        renderOne(root, '##', '#' + (idx + 1) + ' 楼')
+        root.replies.slice().sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).forEach((r, ri) => {
+          renderOne(r, '###', '#' + (idx + 1) + '.' + (ri + 1))
+        })
+        lines.push('---')
+        lines.push('')
+      })
+      try {
+        const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = '评论存档-' + this.pagePath.split('/').filter(Boolean).pop().replace(/\.html$/, '') + '-' + new Date().toISOString().slice(0, 10) + '.md'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(url), 3000)
+        this.showToast('已导出 ' + this.comments.length + ' 条评论为 Markdown')
+      } catch (e) {
+        this.showToast('导出失败，请重试')
+      }
+    },
+    insertInlineEmoji (em) {
+      const ta = this.$el && this.$el.querySelector('.cc-inline-textarea')
+      const cur = this.inlineContent || ''
+      const pos = ta && typeof ta.selectionStart === 'number' ? ta.selectionStart : cur.length
+      this.inlineContent = cur.slice(0, pos) + em + cur.slice(pos)
+      this.$nextTick(() => {
+        if (!ta) return
+        ta.focus({ preventScroll: true })
+        const p = pos + em.length
+        try { ta.setSelectionRange(p, p) } catch (e) {}
+      })
+    },
+    onInlineInput (e) {
+      const ta = e && e.target
+      if (!ta || typeof ta.selectionStart !== 'number') return
+      const before = (this.inlineContent || '').slice(0, ta.selectionStart)
+      const atIdx = before.lastIndexOf('@')
+      if (atIdx < 0 || (atIdx > 0 && /[a-zA-Z0-9_.-]/.test(before[atIdx - 1]))) {
+        this.inlineMentionOpen = false
+        return
+      }
+      const partial = before.slice(atIdx + 1)
+      if (/\s/.test(partial) || partial.length > 16) {
+        this.inlineMentionOpen = false
+        return
+      }
+      this.inlineMentionStart = atIdx
+      this.inlineMentionQuery = partial
+      if (!this.inlineMentionOpen || this.inlineMentionIndex >= this.inlineMentionCandidates.length) this.inlineMentionIndex = 0
+      this.inlineMentionOpen = true
+    },
+    selectInlineMention (name) {
+      if (!name) return
+      const ta = this.$el && this.$el.querySelector('.cc-inline-textarea')
+      const cur = this.inlineContent || ''
+      const end = ta && typeof ta.selectionStart === 'number' ? ta.selectionStart : cur.length
+      const start = this.inlineMentionStart >= 0 && this.inlineMentionStart < end ? this.inlineMentionStart : Math.max(0, end - 1)
+      const insert = '@' + name + ' '
+      this.inlineContent = cur.slice(0, start) + insert + cur.slice(end)
+      this.inlineMentionOpen = false
+      this.inlineMentionQuery = ''
+      this.inlineMentionStart = -1
+      this.$nextTick(() => {
+        if (!ta) return
+        ta.focus({ preventScroll: true })
+        const pos = start + insert.length
+        try { ta.setSelectionRange(pos, pos) } catch (e) {}
+      })
+    },
+    onInlineKeydown (e) {
+      if (this.inlineMentionOpen && this.inlineMentionCandidates.length) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault()
+          this.inlineMentionIndex = (this.inlineMentionIndex + 1) % this.inlineMentionCandidates.length
+          return
+        }
+        if (e.key === 'ArrowUp') {
+          e.preventDefault()
+          this.inlineMentionIndex = (this.inlineMentionIndex - 1 + this.inlineMentionCandidates.length) % this.inlineMentionCandidates.length
+          return
+        }
+        if ((e.key === 'Enter' && !(e.ctrlKey || e.metaKey)) || e.key === 'Tab') {
+          e.preventDefault()
+          this.selectInlineMention(this.inlineMentionCandidates[this.inlineMentionIndex] || this.inlineMentionCandidates[0])
+          return
+        }
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          e.stopPropagation()
+          this.inlineMentionOpen = false
+          return
+        }
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+        e.preventDefault()
+        this.submitInlineReply()
+        return
+      }
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        this.cancelInlineReply()
+      }
+    },
+    expandInlineToMain () {
+      if (!this.inlineReplyFor) return
+      const target = this.comments.find(c => c.id === this.inlineReplyFor.id) || this.inlineReplyFor
+      const text = this.inlineContent
+      this.cancelInlineReply()
+      this.replyTo = {
+        id: target.id,
+        nick: target.nick,
+        snippet: (target.content || '').replace(/\s+/g, ' ').trim().slice(0, 56)
+      }
+      this.content = text
+      this.previewMode = false
       this.$nextTick(() => {
         const editor = this.$refs.editor
-        if (editor && editor.focus) editor.focus()
-        if (this.$el && this.$el.querySelector && this.$el.querySelector('.cc-form').scrollIntoView) {
-          this.$el.querySelector('.cc-form').scrollIntoView({ behavior: 'smooth', block: 'center' })
+        if (editor && editor.focus) {
+          editor.focus()
+          editor.scrollIntoView({ behavior: 'smooth', block: 'center' })
         }
       })
+    },
+    onMentionChipClick (name) {
+      this.filterByNick(name)
+      this.showToast(this.filterNick ? '只看「' + this.filterNick + '」的发言，点「清除筛选」恢复' : '已取消用户筛选')
+    },
+    async submitInlineReply () {
+      if (!this.inlineReplyFor || this.inlineSubmitting) return
+      const nick = this.nick.trim()
+      const content = (this.inlineContent || '').trim()
+      if (!nick) {
+        this.inlineError = '请先填写昵称（左侧输入框）'
+        const nickInput = this.$el && this.$el.querySelector('.cc-inline-nick')
+        if (nickInput) nickInput.focus()
+        return
+      }
+      if (!content) {
+        this.inlineError = '回复内容不能为空'
+        return
+      }
+      if (content.length > 2000) {
+        this.inlineError = '回复请控制在 2000 字以内'
+        return
+      }
+      this.inlineSubmitting = true
+      this.inlineError = ''
+      try {
+        const data = await postComment(this.baseUrl, this.pagePath, {
+          nick,
+          content,
+          parentId: this.inlineReplyFor.id
+        })
+        if (!data || !data.comment) throw new Error('服务返回数据异常')
+        const saved = Object.assign({}, data.comment, {
+          likes: Number(data.comment.likes) || 0,
+          liked: !!data.comment.liked
+        })
+        this.comments = this.comments.concat(saved)
+        this.myCommentIds = [saved.id].concat(this.myCommentIds.filter(id => id !== saved.id)).slice(0, 300)
+        try {
+          localStorage.setItem(MY_COMMENTS_KEY, JSON.stringify(this.myCommentIds))
+          localStorage.setItem(NICK_KEY, nick)
+        } catch (e) {}
+        delete this.inlineDrafts[this.inlineReplyFor.id]
+        this.inlineReplyFor = null
+        this.inlineContent = ''
+        this.newId = saved.id
+        this.newCommentIds = this.newCommentIds.filter(id => id !== saved.id)
+        this.revealComment(saved)
+        this.$nextTick(() => {
+          const el = document.getElementById('cc-' + saved.id)
+          if (el && el.scrollIntoView) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+            this.anchorId = saved.id
+            clearTimeout(this.anchorTimer)
+            this.anchorTimer = setTimeout(() => { if (this.anchorId === saved.id) this.anchorId = '' }, 3000)
+          }
+        })
+      } catch (err) {
+        this.inlineError = err && err.message ? err.message : '提交失败，请检查网络后重试'
+      } finally {
+        this.inlineSubmitting = false
+      }
     },
     cancelReply () {
       this.replyTo = null
@@ -5727,4 +7026,1625 @@ function buildTree (comments) {
       border-color rgba(119, 216, 181, .38)
       background rgba(119, 216, 181, .15)
       color #9be5cb
+
+/* ================= v12：语法高亮 / 行号 / @胶囊 / 就地回复 / 快捷键 ================= */
+.community-comments
+  .cc-subbar-right
+    display flex
+    align-items center
+    gap .4rem
+
+  .cc-kbd-wrap
+    position relative
+
+  .cc-kbd-btn
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.9rem
+    height 1.9rem
+    padding 0
+    border 1px solid var(--cc-line)
+    border-radius 9px
+    background transparent
+    color var(--cc-muted)
+    cursor pointer
+    transition background-color .16s ease, color .16s ease, border-color .16s ease
+
+    svg
+      width 1rem
+      height 1rem
+
+    &:hover, &.is-active
+      border-color rgba(53, 157, 119, .35)
+      background var(--cc-accent-soft)
+      color var(--cc-accent-text)
+
+  .cc-kbd-pop
+    position absolute
+    right 0
+    top calc(100% + .5rem)
+    z-index 60
+    width 244px
+    box-sizing border-box
+    padding .5rem .7rem .55rem
+    border 1px solid var(--cc-line)
+    border-radius 14px
+    background #ffffff
+    color var(--cc-ink)
+    box-shadow 0 18px 40px -16px rgba(18, 52, 35, .28), 0 4px 12px -6px rgba(18, 52, 35, .12)
+
+  .cc-kbd-head
+    padding .05rem 0 .35rem
+    color var(--cc-ink)
+    font-size .8rem
+    font-weight 700
+
+  .cc-kbd-row
+    display flex
+    align-items center
+    justify-content space-between
+    padding .22rem 0
+    color var(--cc-muted)
+    font-size .75rem
+
+    kbd
+      padding .08rem .4rem
+      border 1px solid var(--cc-line)
+      border-bottom-width 2px
+      border-radius 6px
+      background var(--cc-soft)
+      color var(--cc-ink)
+      font-family ui-monospace, SFMono-Regular, Consolas, monospace
+      font-size .7rem
+
+  .cc-kbd-keys
+    display inline-flex
+    gap .2rem
+
+  .cc-kbd-tip
+    margin .35rem 0 0
+    padding-top .35rem
+    border-top 1px solid var(--cc-line)
+    color var(--cc-faint)
+    font-size .66rem
+
+  .cc-md-mention
+    display inline-flex
+    align-items center
+    margin 0 .05em
+    padding 0 .38rem
+    border 1px solid rgba(53, 157, 119, .2)
+    border-radius 999px
+    background rgba(53, 157, 119, .1)
+    color #238660
+    font-family inherit
+    font-size .86em
+    font-weight 600
+    line-height 1.5
+    vertical-align baseline
+    cursor pointer
+    transition background-color .15s ease, border-color .15s ease
+
+    &:hover
+      border-color rgba(53, 157, 119, .42)
+      background rgba(53, 157, 119, .18)
+
+  .cc-md-codeblock
+    .cc-md-cb-left
+      display inline-flex
+      align-items center
+      gap .5rem
+      min-width 0
+
+    .cc-md-cb-dots
+      display inline-flex
+      gap 5px
+      padding-left 2px
+
+      i
+        display block
+        width 8px
+        height 8px
+        border-radius 50%
+        opacity .85
+
+        &:nth-child(1)
+          background #e59aa4
+        &:nth-child(2)
+          background #e5c07b
+        &:nth-child(3)
+          background #7cc9a8
+
+    .cc-md-cb-bar
+      justify-content space-between
+
+    .cc-md-cb-tools
+      display inline-flex
+      align-items center
+      gap .35rem
+
+    .cc-md-cb-ln-btn
+      padding .14rem .5rem
+      border 1px solid transparent
+      border-radius 6px
+      background transparent
+      color var(--cc-faint)
+      font-family inherit
+      font-size .7rem
+      line-height 1.4
+      cursor pointer
+
+      &.is-on
+        border-color rgba(53, 157, 119, .24)
+        background rgba(53, 157, 119, .1)
+        color #238660
+
+    .cc-md-cb-pre
+      margin 0 !important
+      padding .72rem .85rem !important
+      border none !important
+      border-radius 0 0 12px 12px !important
+      background #f4f9f6 !important
+      overflow-x auto !important
+      font-family ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important
+      line-height 1.68 !important
+
+    .cc-md-cb-code
+      display block
+      padding 0 !important
+      border none !important
+      background transparent !important
+      color #1f2d26 !important
+      font-family inherit !important
+      font-size .8rem !important
+      font-weight 400 !important
+      line-height inherit !important
+      white-space pre !important
+      text-shadow none !important
+
+      &.has-ln
+        counter-reset cc-ln
+        padding-left 2.3rem !important
+
+    .cc-md-cb-line
+      position relative
+      display block
+      min-height 1.68em
+
+    .cc-md-cb-code.has-ln .cc-md-cb-line::before
+      counter-increment cc-ln
+      content counter(cc-ln)
+      position absolute
+      left -2.2rem
+      width 1.65rem
+      text-align right
+      color #9bb0a5
+      font-size .72rem
+      user-select none
+      pointer-events none
+
+  .cc-md-cb-code .tok-kw
+    color #7c3aed !important
+    font-weight 600 !important
+
+  .cc-md-cb-code .tok-str
+    color #15803d !important
+
+  .cc-md-cb-code .tok-num
+    color #b45309 !important
+
+  .cc-md-cb-code .tok-com
+    color #7c8f85 !important
+    font-style italic !important
+
+  .cc-item.is-kbd-focus
+    border-color rgba(53, 157, 119, .55) !important
+    box-shadow 0 0 0 3px rgba(53, 157, 119, .16), 0 12px 28px -20px rgba(22, 78, 50, .25) !important
+
+  .cc-inline-box
+    box-sizing border-box
+    margin .55rem 0 .7rem
+    padding .6rem .75rem .65rem
+    border 1px solid rgba(53, 157, 119, .26)
+    border-radius 14px
+    background linear-gradient(180deg, rgba(53, 157, 119, .07), rgba(53, 157, 119, .03))
+    box-shadow 0 8px 22px -18px rgba(22, 78, 50, .35)
+
+  .cc-inline-box--nested
+    margin .5rem 0 .15rem
+    padding .55rem .68rem .6rem
+    background #ffffff
+
+  .cc-inline-head
+    display flex
+    align-items center
+    justify-content space-between
+    gap .5rem
+    margin-bottom .4rem
+
+  .cc-inline-title
+    color var(--cc-muted)
+    font-size .78rem
+    font-weight 500
+
+    strong
+      color var(--cc-accent-text)
+      font-weight 600
+
+  .cc-inline-arrow
+    color var(--cc-accent-text)
+    font-weight 700
+
+  .cc-inline-head-actions
+    display flex
+    align-items center
+    gap .3rem
+
+  .cc-inline-full, .cc-inline-close
+    border none
+    background transparent
+    color var(--cc-muted)
+    font-family inherit
+    font-size .7rem
+    line-height 1.4
+    cursor pointer
+
+  .cc-inline-full
+    padding .1rem .42rem
+    border-radius 6px
+
+    &:hover
+      background var(--cc-accent-soft)
+      color var(--cc-accent-text)
+
+  .cc-inline-close
+    width 1.4rem
+    height 1.4rem
+    padding 0
+    border-radius 50%
+
+    &:hover
+      background rgba(0, 0, 0, .06)
+      color var(--cc-ink)
+
+  .cc-inline-textarea
+    display block
+    box-sizing border-box
+    width 100%
+    min-height 3.2rem
+    max-height 240px
+    padding .5rem .68rem
+    border 1px solid rgba(45, 110, 80, .16)
+    border-radius 10px
+    background #ffffff
+    color var(--cc-ink)
+    font-family inherit
+    font-size .86rem
+    line-height 1.6
+    resize vertical
+    outline none
+    transition border-color .16s ease, box-shadow .16s ease
+
+    &:focus
+      border-color rgba(53, 157, 119, .55)
+      box-shadow 0 0 0 3px rgba(53, 157, 119, .1)
+
+  .cc-inline-foot
+    display flex
+    flex-wrap wrap
+    align-items center
+    justify-content space-between
+    gap .4rem .6rem
+    margin-top .45rem
+
+  .cc-inline-quick
+    display flex
+    align-items center
+    flex-wrap wrap
+    gap .22rem
+
+  .cc-inline-nick
+    width 5.6rem
+    height 1.7rem
+    box-sizing border-box
+    margin-right .25rem
+    padding 0 .52rem
+    border 1px solid rgba(45, 110, 80, .16)
+    border-radius 999px
+    background #ffffff
+    color var(--cc-ink)
+    font-family inherit
+    font-size .74rem
+    outline none
+
+    &:focus
+      border-color rgba(53, 157, 119, .55)
+
+  .cc-inline-em
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.72rem
+    height 1.72rem
+    padding 0
+    border none
+    border-radius 8px
+    background transparent
+    font-size 1rem
+    line-height 1
+    cursor pointer
+    transition background-color .15s ease, transform .15s ease
+
+    &:hover
+      background var(--cc-accent-soft)
+      transform scale(1.14)
+
+  .cc-inline-actions
+    display flex
+    align-items center
+    margin-left auto
+    gap .38rem
+
+  .cc-inline-count
+    color var(--cc-faint)
+    font-size .68rem
+    font-variant-numeric tabular-nums
+
+    &.is-over
+      color #dc2626
+      font-weight 700
+
+  .cc-inline-cancel
+    height 1.75rem
+    padding 0 .65rem
+    border 1px solid var(--cc-line)
+    border-radius 999px
+    background #ffffff
+    color var(--cc-muted)
+    font-family inherit
+    font-size .73rem
+    cursor pointer
+
+    &:hover
+      color var(--cc-ink)
+
+  .cc-inline-submit
+    height 1.75rem
+    padding 0 .85rem
+    border none
+    border-radius 999px
+    background linear-gradient(135deg, #38b183, #239669)
+    color #ffffff
+    font-family inherit
+    font-size .74rem
+    font-weight 600
+    cursor pointer
+    box-shadow 0 6px 14px -8px rgba(35, 150, 105, .65)
+    transition transform .15s ease, box-shadow .15s ease
+
+    &:hover:not(:disabled)
+      transform translateY(-1px)
+      box-shadow 0 8px 16px -8px rgba(35, 150, 105, .8)
+
+    &:disabled
+      opacity .5
+      cursor not-allowed
+      box-shadow none
+
+  .cc-inline-error
+    margin .35rem 0 0
+    color #dc2626
+    font-size .73rem
+
+:root.dark .community-comments
+  .cc-kbd-pop
+    border-color rgba(173, 204, 191, .16)
+    background #1d2c25
+    box-shadow 0 18px 40px -14px rgba(0, 0, 0, .6)
+
+  .cc-kbd-head
+    color #e2f1ea
+
+  .cc-md-mention
+    border-color rgba(119, 216, 181, .26)
+    background rgba(119, 216, 181, .12)
+    color #86dfc1
+
+    &:hover
+      background rgba(119, 216, 181, .2)
+
+  .cc-md-codeblock
+    .cc-md-cb-ln-btn
+      &.is-on
+        border-color rgba(119, 216, 181, .28)
+        background rgba(119, 216, 181, .12)
+        color #86dfc1
+
+    .cc-md-cb-pre
+      background #121f19 !important
+
+    .cc-md-cb-code
+      color #d6ebe2 !important
+
+    .cc-md-cb-code.has-ln .cc-md-cb-line::before
+      color #577165
+
+  .cc-md-cb-code .tok-kw
+    color #c9a0ff !important
+
+  .cc-md-cb-code .tok-str
+    color #8ce0b0 !important
+
+  .cc-md-cb-code .tok-num
+    color #f2b86e !important
+
+  .cc-md-cb-code .tok-com
+    color #789184 !important
+
+  .cc-inline-box
+    border-color rgba(119, 216, 181, .24)
+    background linear-gradient(180deg, rgba(119, 216, 181, .08), rgba(119, 216, 181, .03))
+
+  .cc-inline-box--nested
+    background #182720
+
+  .cc-inline-textarea, .cc-inline-nick, .cc-inline-cancel
+    border-color rgba(173, 204, 191, .18)
+    background #122019
+    color #d6ebe2
+
+  .cc-inline-submit
+    background linear-gradient(135deg, #43c493, #2aa477)
+    color #0e2118
+
+  .cc-inline-close:hover
+    background rgba(255, 255, 255, .08)
+    color #d6ebe2
+
+  .cc-inline-cancel:hover
+    color #d6ebe2
+
+@media (max-width: 600px)
+  .community-comments
+    .cc-subbar
+      flex-wrap wrap
+      row-gap .4rem
+
+    .cc-inline-box
+      padding .52rem .58rem .58rem
+
+    .cc-inline-foot
+      gap .38rem
+
+    .cc-inline-actions
+      width 100%
+      justify-content flex-end
+
+    .cc-inline-nick
+      width 5.2rem
+
+    .cc-kbd-pop
+      right -3.4rem
+      width 224px
+
+/* ================= v13：表格、选中气泡、楼层跳转、收藏书签、热议与统计 ================= */
+.community-comments
+  .cc-only-word
+    display inline
+
+  .cc-bm-filter
+    display inline-flex
+    align-items center
+    gap .24rem
+
+    svg
+      width .78rem
+      height .78rem
+
+  .cc-bm-filter.is-active
+    border-color rgba(217, 145, 43, .38) !important
+    background rgba(245, 179, 66, .13) !important
+    color #a86810 !important
+
+  .cc-subbar-info strong
+    color var(--cc-green-strong, #23875d)
+    font-weight 700
+
+  .cc-jump-wrap
+    position relative
+
+  .cc-jump-btn
+    display inline-flex
+    align-items center
+    gap .28rem
+    height 1.95rem
+    box-sizing border-box
+    padding 0 .62rem
+    border 1px solid var(--cc-line)
+    border-radius 999px
+    background rgba(53, 157, 119, .05)
+    color var(--cc-muted)
+    font-family inherit
+    font-size .73rem
+    font-weight 600
+    cursor pointer
+    transition border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease
+
+    svg
+      width .85rem
+      height .85rem
+
+    &:hover
+      border-color rgba(53, 157, 119, .32)
+      color var(--cc-ink)
+
+    &.is-active
+      border-color rgba(53, 157, 119, .38)
+      background rgba(53, 157, 119, .12)
+      color #23875d
+
+  .cc-jump-pop
+    position absolute
+    right 0
+    top calc(100% + .5rem)
+    z-index 60
+    width 256px
+    box-sizing border-box
+    padding .62rem .72rem .65rem
+    border 1px solid var(--cc-line)
+    border-radius 14px
+    background #ffffff
+    color var(--cc-ink)
+    box-shadow 0 18px 40px -16px rgba(18, 52, 35, .26), 0 4px 12px -6px rgba(18, 52, 35, .1)
+
+  .cc-jump-head
+    display flex
+    align-items baseline
+    justify-content space-between
+    margin-bottom .5rem
+    font-size .79rem
+    font-weight 700
+
+    span
+      color var(--cc-faint)
+      font-size .68rem
+      font-weight 500
+
+  .cc-jump-row
+    display flex
+    gap .4rem
+
+  .cc-jump-input
+    flex 1
+    min-width 0
+    height 2rem
+    box-sizing border-box
+    padding 0 .55rem
+    border 1px solid rgba(45, 110, 80, .2)
+    border-radius 9px
+    background rgba(53, 157, 119, .04)
+    color var(--cc-ink)
+    font-family inherit
+    font-size .82rem
+    outline none
+
+    &:focus
+      border-color rgba(53, 157, 119, .55)
+      box-shadow 0 0 0 3px rgba(53, 157, 119, .12)
+
+  .cc-jump-go
+    flex none
+    height 2rem
+    padding 0 .78rem
+    border none
+    border-radius 9px
+    background linear-gradient(135deg, #39ad7b, #238c60)
+    color #ffffff
+    font-family inherit
+    font-size .78rem
+    font-weight 600
+    cursor pointer
+    transition filter .18s ease, transform .18s ease
+
+    &:hover
+      filter brightness(1.05)
+      transform translateY(-1px)
+
+  .cc-jump-quick
+    display flex
+    gap .32rem
+    margin-top .5rem
+
+    button
+      flex 1
+      padding .28rem .2rem
+      border 1px solid rgba(45, 110, 80, .13)
+      border-radius 8px
+      background rgba(53, 157, 119, .045)
+      color var(--cc-muted)
+      font-family inherit
+      font-size .69rem
+      cursor pointer
+      transition background .16s ease, color .16s ease
+
+      &:hover
+        background rgba(53, 157, 119, .12)
+        color #23875d
+
+  .cc-buzz-badge
+    display inline-flex
+    align-items center
+    padding .1rem .45rem
+    border 1px solid rgba(30, 155, 166, .22)
+    border-radius 999px
+    background linear-gradient(135deg, rgba(56, 189, 198, .14), rgba(42, 162, 155, .08))
+    color #157d86
+    font-size .66rem
+    font-weight 700
+    line-height 1.3
+    white-space nowrap
+
+  .cc-bm-flag
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.2rem
+    height 1.2rem
+    border-radius 50%
+    background rgba(245, 179, 66, .15)
+    color #d1881b
+
+    svg
+      width .72rem
+      height .72rem
+
+  .cc-menu-pop .cc-menu-bm-on
+    color #c27c12 !important
+    background rgba(245, 179, 66, .11) !important
+
+  .cc-sel-bubble
+    position absolute
+    z-index 48
+    display inline-flex
+    align-items center
+    gap 2px
+    padding .24rem .32rem
+    border 1px solid rgba(38, 96, 68, .18)
+    border-radius 11px
+    background rgba(255, 255, 255, .96)
+    box-shadow 0 12px 28px -10px rgba(16, 52, 34, .26), 0 2px 8px -3px rgba(16, 52, 34, .12)
+    backdrop-filter blur(8px)
+    -webkit-backdrop-filter blur(8px)
+
+  .cc-sb-btn
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.9rem
+    height 1.85rem
+    padding 0
+    border none
+    border-radius 7px
+    background transparent
+    color #244b39
+    font-family inherit
+    font-size .8rem
+    cursor pointer
+    transition background .14s ease, color .14s ease, transform .14s ease
+
+    svg
+      width .95rem
+      height .95rem
+
+    &:hover
+      background rgba(53, 157, 119, .13)
+      color #1c7d54
+      transform translateY(-1px)
+
+  .cc-sb-bold
+    font-weight 800
+
+  .cc-sb-italic
+    font-family Georgia, serif
+    font-style italic
+    font-weight 700
+
+  .cc-sb-del
+    text-decoration line-through
+    font-weight 700
+
+  .cc-sb-code
+    font-family Consolas, monospace
+    font-size .68rem
+    font-weight 700
+
+  .cc-sb-sep
+    width 1px
+    height 1.1rem
+    margin 0 .15rem
+    background rgba(38, 96, 68, .14)
+
+  .cc-md-table-wrap
+    margin .5rem 0 .65rem
+    border 1px solid rgba(45, 110, 80, .16)
+    border-radius 12px
+    overflow-x auto
+    -webkit-overflow-scrolling touch
+
+  .cc-md-table
+    display table
+    width 100%
+    margin 0
+    border-collapse collapse
+    border-spacing 0
+    font-size .8rem
+    line-height 1.55
+
+    tr
+      border-top none
+      background-color transparent
+
+    th,
+    td
+      padding .5rem .72rem
+      border none
+      border-bottom 1px solid rgba(45, 110, 80, .1)
+      text-align left
+      vertical-align top
+      word-break break-word
+
+    th
+      background linear-gradient(135deg, rgba(53, 157, 119, .13), rgba(53, 157, 119, .07))
+      color #1f6e4c !important
+      font-weight 700
+      white-space nowrap
+
+    tbody tr:nth-child(even),
+    tbody tr:nth-child(2n)
+      background-color rgba(53, 157, 119, .045) !important
+      background rgba(53, 157, 119, .045)
+
+    tbody tr:nth-child(odd)
+      background-color transparent !important
+      background transparent
+
+    tbody tr
+      transition background .15s ease
+
+    tbody tr:hover
+      background rgba(53, 157, 119, .085)
+
+    tbody tr:last-child td
+      border-bottom none
+
+@media (prefers-reduced-motion: reduce)
+  .community-comments
+    .cc-sb-btn,
+    .cc-jump-btn,
+    .cc-jump-go
+      transition none !important
+
+:root.dark .community-comments
+  .cc-bm-filter.is-active
+    border-color rgba(240, 185, 85, .36) !important
+    background rgba(240, 185, 85, .14) !important
+    color #f3c673 !important
+
+  .cc-jump-btn.is-active
+    border-color rgba(119, 216, 181, .32)
+    background rgba(119, 216, 181, .12)
+    color #8fd8c6
+
+  .cc-jump-pop
+    border-color rgba(173, 204, 191, .16)
+    background #1d2c25
+    color #e4efeb
+    box-shadow 0 18px 40px -16px rgba(0, 0, 0, .6)
+
+  .cc-jump-input
+    border-color rgba(173, 204, 191, .2)
+    background rgba(255, 255, 255, .04)
+    color #e4efeb
+
+  .cc-jump-quick button
+    border-color rgba(173, 204, 191, .13)
+    background rgba(119, 216, 181, .06)
+    color #b9d3c8
+
+  .cc-buzz-badge
+    border-color rgba(94, 205, 214, .24)
+    background rgba(56, 189, 198, .12)
+    color #7fdde4
+
+  .cc-bm-flag
+    background rgba(240, 185, 85, .16)
+    color #f2c169
+
+  .cc-menu-pop .cc-menu-bm-on
+    color #f2c169 !important
+    background rgba(240, 185, 85, .13) !important
+
+  .cc-sel-bubble
+    border-color rgba(173, 204, 191, .2)
+    background rgba(29, 44, 37, .97)
+    box-shadow 0 14px 32px -10px rgba(0, 0, 0, .6)
+
+  .cc-sb-btn
+    color #d9eee5
+
+    &:hover
+      background rgba(119, 216, 181, .16)
+      color #9be5cb
+
+  .cc-sb-sep
+    background rgba(173, 204, 191, .18)
+
+  .cc-md-table-wrap
+    border-color rgba(173, 204, 191, .16)
+
+  .cc-md-table
+    th,
+    td
+      border-bottom-color rgba(173, 204, 191, .1)
+
+    th
+      background rgba(119, 216, 181, .12)
+      color #9be5cb !important
+
+    tbody tr:nth-child(even),
+    tbody tr:nth-child(2n)
+      background-color rgba(119, 216, 181, .045) !important
+      background rgba(119, 216, 181, .045)
+
+    tbody tr:hover
+      background rgba(119, 216, 181, .08)
+
+@media (max-width: 600px)
+  .community-comments
+    .cc-only-word
+      display none
+
+    .cc-bm-filter svg
+      display none
+
+    .cc-subbar-info
+      font-size .71rem
+
+    .cc-jump-btn
+      height 1.85rem
+      padding 0 .52rem
+      font-size .7rem
+
+    .cc-jump-pop
+      right -2.4rem
+      width 248px
+
+    .cc-buzz-badge
+      font-size .62rem
+      padding .08rem .36rem
+
+    .cc-sel-bubble
+      max-width calc(100% - 16px)
+
+
+/* ================= v14：荧光笔高亮、裸链接胶囊、@我的未读互动、导出存档、就地@提及 ================= */
+.community-comments
+  .cc-toolbar .cc-author-filter
+    gap 0
+
+  .cc-toolbar .cc-author-filter > svg
+    margin-right .26rem
+
+  .cc-fmt-ico.cc-fmt-mark
+    background linear-gradient(135deg, #fff1a8, #d9f7be)
+    color #5a6b12
+    font-weight 800
+    font-size .74rem
+
+  .cc-md-mark
+    display inline
+    padding .04em .26em
+    border-radius .32em
+    background linear-gradient(120deg, rgba(255, 232, 122, .72), rgba(198, 242, 171, .72))
+    color #2e3a12
+    box-decoration-break clone
+    -webkit-box-decoration-break clone
+
+  .cc-md-bare-link
+    display inline
+    max-width 100%
+    overflow-wrap anywhere
+    text-decoration none
+    border-bottom 1px dashed rgba(38, 145, 99, .42)
+    padding-bottom 1px
+
+    &::after
+      content '↗'
+      display inline-block
+      margin-left .16em
+      font-size .76em
+      opacity .72
+      text-decoration none
+
+  .cc-mention-me-filter
+    position relative
+    display inline-flex
+    align-items center
+    gap .22rem
+
+    &.is-active
+      border-color rgba(37, 149, 110, .4) !important
+      background linear-gradient(135deg, rgba(53, 157, 119, .16), rgba(53, 157, 119, .08)) !important
+      color #1e7d57 !important
+
+    &.has-unread
+      border-color rgba(235, 102, 82, .38)
+
+  .cc-unread-pill
+    display inline-flex
+    align-items center
+    justify-content center
+    min-width 1.12rem
+    height 1.12rem
+    box-sizing border-box
+    padding 0 .28rem
+    margin-left .08rem
+    border-radius 999px
+    background linear-gradient(135deg, #f36c56, #e0493b)
+    color #ffffff
+    font-size .63rem
+    font-weight 700
+    line-height 1
+    box-shadow 0 2px 5px -2px rgba(224, 73, 59, .5)
+
+  .cc-unread-badge
+    display inline-flex
+    align-items center
+    padding .08rem .42rem
+    border 1px solid rgba(240, 112, 88, .3)
+    border-radius 999px
+    background linear-gradient(135deg, rgba(255, 128, 100, .14), rgba(255, 170, 110, .12))
+    color #cf4f38
+    font-size .64rem
+    font-weight 700
+    line-height 1.3
+    white-space nowrap
+
+  .cc-export-btn
+    display inline-flex
+    align-items center
+    justify-content center
+    width 1.95rem
+    height 1.95rem
+    box-sizing border-box
+    padding 0
+    border 1px solid var(--cc-line)
+    border-radius 999px
+    background rgba(53, 157, 119, .05)
+    color var(--cc-muted)
+    cursor pointer
+    transition border-color .18s ease, background .18s ease, color .18s ease, transform .18s ease
+
+    svg
+      width .9rem
+      height .9rem
+
+    &:hover
+      border-color rgba(53, 157, 119, .35)
+      background rgba(53, 157, 119, .11)
+      color #23875d
+      transform translateY(-1px)
+
+  .cc-mention-pop--inline
+    margin .35rem .2rem 0
+    box-shadow 0 8px 22px -14px rgba(18, 52, 35, .18)
+
+  .cc-sb-mark
+    background linear-gradient(135deg, rgba(255, 230, 115, .55), rgba(196, 240, 170, .5))
+    color #556b16
+    font-weight 800
+    font-family Georgia, serif
+
+    &:hover
+      background linear-gradient(135deg, rgba(255, 224, 88, .85), rgba(180, 236, 150, .8))
+      color #3d520c
+
+:root.dark .community-comments
+  .cc-fmt-ico.cc-fmt-mark
+    background linear-gradient(135deg, rgba(238, 205, 98, .24), rgba(140, 212, 128, .2))
+    color #f0d67c
+
+  .cc-md-mark
+    background linear-gradient(120deg, rgba(214, 176, 64, .32), rgba(126, 190, 92, .3))
+    color #f7e7a6
+
+  .cc-md-bare-link
+    border-bottom-color rgba(119, 216, 181, .38)
+
+  .cc-mention-me-filter.is-active
+    border-color rgba(119, 216, 181, .32) !important
+    background rgba(119, 216, 181, .14) !important
+    color #9be5cb !important
+
+  .cc-unread-badge
+    border-color rgba(242, 128, 104, .28)
+    background rgba(242, 112, 92, .14)
+    color #ff9d88
+
+  .cc-export-btn:hover
+    border-color rgba(119, 216, 181, .3)
+    background rgba(119, 216, 181, .12)
+    color #9be5cb
+
+  .cc-sb-mark
+    background rgba(238, 205, 98, .2)
+    color #f5da7c
+
+    &:hover
+      background rgba(238, 205, 98, .34)
+      color #ffe699
+
+@media (max-width: 600px)
+  .community-comments
+    /* 4 个筛选胶囊同时出现时：第一行搜索+排序，第二行筛选胶囊+写评论，整齐两行 */
+    .cc-toolbar
+      gap .36rem
+
+    .cc-toolbar .cc-search
+      flex 1 1 0
+      min-width 0
+      width auto !important
+
+    .cc-toolbar .cc-sort
+      flex none
+      margin-left 0
+
+    .cc-toolbar .cc-sort-btn
+      padding 0 .36rem
+      font-size .66rem
+
+    .cc-toolbar .cc-author-filter
+      flex none
+      height 1.68rem
+      padding 0 .44rem
+      font-size .68rem
+      white-space nowrap
+
+    .cc-toolbar .cc-mention-me-filter
+      padding 0 .44rem
+
+    .cc-toolbar .cc-goto-compose
+      margin-left auto
+      height 1.68rem
+      padding 0 .48rem
+      font-size .69rem
+      white-space nowrap
+
+    .cc-subbar-right
+      gap .34rem
+
+    .cc-export-btn
+      width 1.8rem
+      height 1.8rem
+
+    .cc-mention-pop--inline .cc-mention-keys
+      display none
+
+/* ===== v15：图片与灯箱 / 搜索高亮 / 单楼对话 / 阅读进度 / 代码块换行 ===== */
+.community-comments
+  .cc-text.is-block-collapsed
+    display block !important
+    max-height 270px !important
+    overflow hidden !important
+    position relative
+    -webkit-mask-image linear-gradient(180deg, #000 62%, transparent 100%)
+    mask-image linear-gradient(180deg, #000 62%, transparent 100%)
+
+  .cc-text .cc-md-img
+    position relative
+    display block
+    max-width 520px
+    margin .5rem 0
+    border 1px solid var(--cc-line)
+    border-radius 14px
+    overflow hidden
+    background var(--cc-soft)
+    cursor zoom-in
+    transition border-color .2s ease, box-shadow .2s ease
+
+    &:hover
+      border-color rgba(53, 157, 119, .42)
+      box-shadow 0 12px 28px -20px rgba(22, 78, 50, .35)
+
+  .cc-md-img-el
+    display block !important
+    width 100% !important
+    max-width 100% !important
+    max-height 320px !important
+    margin 0 !important
+    padding 0 !important
+    border none !important
+    border-radius 0 !important
+    object-fit cover
+    background #e8f0eb
+
+    &.is-broken
+      min-height 80px
+      opacity .5
+
+  .cc-md-img-cap
+    display flex
+    align-items center
+    justify-content space-between
+    gap .6rem
+    padding .38rem .7rem
+    border-top 1px solid var(--cc-line)
+    background var(--cc-soft)
+    color var(--cc-muted)
+    font-size .74rem
+    line-height 1.45
+
+  .cc-md-img-cap-text
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+
+  .cc-md-img-zoom
+    flex none
+    color var(--cc-accent-text)
+    font-weight 700
+
+  .cc-text .cc-md-hit
+    padding 0 .14em
+    border-radius 4px
+    background linear-gradient(180deg, #fff2ad, #ffe066)
+    color #5b4100 !important
+    box-shadow 0 0 0 1px rgba(235, 188, 24, .35)
+
+  .cc-filter-summary .cc-hit-note
+    display inline-flex
+    align-items center
+    margin-left .45rem
+    padding .05rem .48rem
+    border-radius 999px
+    background rgba(250, 204, 21, .2)
+    color #946200
+    font-size .7rem
+
+  .cc-md-cb-lines
+    margin-left .42rem
+    color #8ca197
+    font-size .68rem
+
+  .cc-md-cb-pre.is-wrap
+    overflow-x hidden !important
+
+  .cc-md-cb-pre.is-wrap .cc-md-cb-code
+    white-space pre-wrap !important
+    word-break break-word
+
+  .cc-md-cb-pre.is-wrap .cc-md-cb-line
+    white-space pre-wrap !important
+    word-break break-word
+    overflow-wrap anywhere
+
+  .cc-md-cb-wrap-btn.is-on
+    background rgba(53, 157, 119, .18)
+    color #1f7a52 !important
+
+  .cc-thread-banner
+    display flex
+    align-items center
+    justify-content space-between
+    flex-wrap wrap
+    gap .5rem .8rem
+    margin .5rem 0 .15rem
+    padding .55rem .75rem
+    border 1px solid rgba(53, 157, 119, .3)
+    border-radius 13px
+    background linear-gradient(90deg, rgba(53, 157, 119, .11), rgba(53, 157, 119, .035))
+
+  .cc-thread-banner-left
+    display flex
+    align-items center
+    flex-wrap wrap
+    gap .5rem
+
+  .cc-thread-badge
+    display inline-flex
+    align-items center
+    justify-content center
+    min-width 2.1rem
+    height 1.85rem
+    padding 0 .45rem
+    border-radius 8px
+    background linear-gradient(135deg, #2c9b71, #35a977)
+    color #ffffff
+    font-size .8rem
+    font-weight 700
+
+  .cc-thread-banner-text
+    display flex
+    flex-direction column
+    line-height 1.3
+
+    strong
+      font-size .8rem
+      color var(--cc-ink)
+
+    span
+      font-size .7rem
+      color var(--cc-muted)
+
+  .cc-owner-only-btn
+    height 1.6rem
+    padding 0 .58rem
+    border 1px solid rgba(53, 157, 119, .3)
+    border-radius 999px
+    background rgba(255, 255, 255, .6)
+    color var(--cc-accent-text)
+    font-size .7rem
+    cursor pointer
+
+    &.is-active
+      border-color #2f9d71
+      background #2f9d71
+      color #ffffff
+
+  .cc-thread-banner-actions
+    display flex
+    align-items center
+    gap .4rem
+
+  .cc-thread-reply-btn
+    height 1.75rem
+    padding 0 .7rem
+    border none
+    border-radius 999px
+    background rgba(53, 157, 119, .15)
+    color var(--cc-accent-text)
+    font-size .73rem
+    font-weight 600
+    cursor pointer
+
+    &:hover
+      background rgba(53, 157, 119, .25)
+
+  .cc-thread-exit
+    height 1.75rem
+    padding 0 .62rem
+    border 1px solid var(--cc-line)
+    border-radius 999px
+    background var(--cc-surface)
+    color var(--cc-muted)
+    font-size .72rem
+    cursor pointer
+
+    &:hover
+      color var(--cc-ink)
+
+  .cc-resume-bar
+    display flex
+    align-items center
+    flex-wrap wrap
+    gap .35rem .55rem
+    margin .5rem 0 .2rem
+    padding .46rem .68rem
+    border 1px dashed rgba(196, 146, 38, .4)
+    border-radius 12px
+    background linear-gradient(90deg, rgba(250, 204, 21, .11), rgba(250, 204, 21, .025))
+    color var(--cc-ink)
+    font-size .78rem
+
+    > svg
+      flex none
+      width .95rem
+      height .95rem
+      color #c28a1a
+
+  .cc-resume-text
+    flex 1 1 auto
+
+  .cc-resume-go
+    padding .22rem .68rem
+    border none
+    border-radius 999px
+    background rgba(214, 158, 38, .18)
+    color #8a5d00
+    font-size .73rem
+    font-weight 600
+    cursor pointer
+
+    &:hover
+      background rgba(214, 158, 38, .28)
+
+  .cc-resume-close
+    width 1.4rem
+    height 1.4rem
+    padding 0
+    border none
+    border-radius 50%
+    background transparent
+    color var(--cc-muted)
+    font-size .78rem
+    cursor pointer
+
+/* v15 灯箱挂在 document.body 顶层，以下选择器必须在顶层以 .cc-lightbox 为根，不能嵌在 .community-comments 内 */
+.cc-lightbox
+  position fixed
+  top 0
+  left 0
+  right 0
+  bottom 0
+  z-index 99999
+  display flex
+  flex-direction column
+  line-height 1.5
+  background rgba(10, 18, 14, .9)
+  backdrop-filter blur(8px)
+  -webkit-backdrop-filter blur(8px)
+  color #eef7f2
+
+  .cc-lb-top
+    display flex
+    align-items center
+    justify-content space-between
+    gap 1rem
+    padding .85rem 1.25rem .4rem
+
+  .cc-lb-title
+    display flex
+    align-items center
+    gap .6rem
+    min-width 0
+
+  .cc-lb-name
+    overflow hidden
+    text-overflow ellipsis
+    white-space nowrap
+    max-width 56vw
+    font-size .9rem
+    font-weight 600
+
+  .cc-lb-counter
+    flex none
+    padding .1rem .5rem
+    border-radius 999px
+    background rgba(255, 255, 255, .12)
+    font-size .74rem
+    color #d5e6dd
+
+  .cc-lb-top-actions
+    display flex
+    align-items center
+    gap .45rem
+    flex none
+
+  .cc-lb-tool,
+  .cc-lb-link
+    display inline-flex
+    align-items center
+    height 2rem
+    padding 0 .75rem
+    border 1px solid rgba(255, 255, 255, .2)
+    border-radius 999px
+    background rgba(255, 255, 255, .09)
+    color #eef7f2 !important
+    font-size .76rem
+    text-decoration none !important
+    cursor pointer
+
+    &.is-on,
+    &:hover
+      background rgba(53, 169, 119, .32)
+      border-color rgba(119, 216, 181, .5)
+
+  .cc-lb-close
+    width 2.1rem
+    height 2.1rem
+    padding 0
+    border 1px solid rgba(255, 255, 255, .2)
+    border-radius 50%
+    background rgba(255, 255, 255, .1)
+    color #ffffff
+    font-size .95rem
+    cursor pointer
+
+    &:hover
+      background rgba(255, 255, 255, .22)
+
+  .cc-lb-stage
+    position relative
+    flex 1
+    min-height 0
+    display flex
+    align-items center
+    justify-content center
+    overflow auto
+    padding .4rem 4.5rem
+
+  .cc-lb-img-box
+    display flex
+    align-items center
+    justify-content center
+    transition transform .2s ease
+
+  .cc-lb-img
+    display block
+    width auto !important
+    height auto !important
+    max-width calc(100vw - 10rem) !important
+    max-height calc(100vh - 9.5rem) !important
+    margin 0 !important
+    padding 0 !important
+    border none !important
+    border-radius 10px !important
+    object-fit contain
+    background rgba(255, 255, 255, .04)
+    box-shadow 0 24px 80px rgba(0, 0, 0, .45)
+    cursor zoom-in
+
+  .cc-lb-img-box.is-zoomed
+    transform scale(1.6)
+
+    .cc-lb-img
+      cursor zoom-out
+
+  .cc-lb-nav
+    position absolute
+    top 50%
+    transform translateY(-50%)
+    z-index 2
+    width 2.6rem
+    height 2.6rem
+    padding 0 0 .2rem
+    border 1px solid rgba(255, 255, 255, .2)
+    border-radius 50%
+    background rgba(20, 32, 26, .65)
+    color #ffffff
+    font-size 1.7rem
+    line-height 1
+    cursor pointer
+
+    &:hover
+      background rgba(53, 169, 119, .55)
+
+  .cc-lb-prev
+    left 1.1rem
+
+  .cc-lb-next
+    right 1.1rem
+
+  .cc-lb-foot
+    margin .3rem 0 .85rem
+    text-align center
+    font-size .74rem
+    color rgba(238, 247, 242, .62)
+
+.cc-lb-fade-enter-active,
+.cc-lb-fade-leave-active
+  transition opacity .2s ease
+
+.cc-lb-fade-enter,
+.cc-lb-fade-leave-to
+  opacity 0
+
+:root.dark .community-comments
+  .cc-md-img-el
+    background #1c2925
+
+  .cc-md-img-cap
+    background rgba(255, 255, 255, .035)
+    color #94afa3
+
+  .cc-text .cc-md-hit
+    background rgba(250, 204, 21, .28)
+    color #ffe484 !important
+    box-shadow 0 0 0 1px rgba(250, 204, 21, .32)
+
+  .cc-filter-summary .cc-hit-note
+    background rgba(250, 204, 21, .15)
+    color #f3cf6b
+
+  .cc-md-cb-lines
+    color rgba(190, 214, 203, .42)
+
+  .cc-md-cb-wrap-btn.is-on
+    background rgba(119, 216, 181, .18)
+    color #9be5cb !important
+
+  .cc-thread-banner
+    border-color rgba(119, 216, 181, .24)
+    background linear-gradient(90deg, rgba(119, 216, 181, .12), rgba(119, 216, 181, .04))
+
+  .cc-owner-only-btn
+    background rgba(255, 255, 255, .04)
+    border-color rgba(119, 216, 181, .26)
+    color #8fd8c6
+
+    &.is-active
+      background #2f8d6d
+      border-color #2f8d6d
+      color #ffffff
+
+  .cc-thread-exit
+    background rgba(255, 255, 255, .04)
+
+  .cc-resume-bar
+    border-color rgba(240, 192, 80, .3)
+    background linear-gradient(90deg, rgba(240, 192, 80, .11), rgba(240, 192, 80, .02))
+
+    > svg
+      color #e8b954
+
+  .cc-resume-go
+    background rgba(240, 192, 80, .16)
+    color #f3cf6b
+
+@media (max-width: 600px)
+  .community-comments
+    .cc-thread-banner
+      padding .48rem .6rem
+      gap .4rem
+
+    .cc-thread-banner-left
+      gap .4rem
+
+    .cc-owner-only-btn
+      height 1.45rem
+      padding 0 .48rem
+      font-size .66rem
+
+    .cc-thread-reply-btn
+      height 1.6rem
+      padding 0 .58rem
+      font-size .7rem
+
+    .cc-thread-exit
+      height 1.6rem
+      padding 0 .52rem
+      font-size .69rem
+
+@media (max-width: 600px)
+  .cc-lightbox
+    .cc-lb-top
+      padding .65rem .7rem .3rem
+      gap .5rem
+
+    .cc-lb-name
+      max-width 38vw
+      font-size .8rem
+
+    .cc-lb-tool,
+    .cc-lb-link
+      height 1.8rem
+      padding 0 .55rem
+      font-size .7rem
+
+    .cc-lb-close
+      width 1.85rem
+      height 1.85rem
+
+    .cc-lb-stage
+      padding .3rem 1.6rem
+
+    .cc-lb-img
+      max-width calc(100vw - 1.4rem) !important
+      max-height calc(100vh - 8.5rem) !important
+
+    .cc-lb-nav
+      width 2.2rem
+      height 2.2rem
+      background rgba(20, 32, 26, .5)
+
+    .cc-lb-prev
+      left .3rem
+
+    .cc-lb-next
+      right .3rem
+
+    .cc-lb-foot
+      font-size .68rem
+
 </style>
