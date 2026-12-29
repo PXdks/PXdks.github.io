@@ -211,6 +211,28 @@ export function isEmojiOnly (text) {
   return re.test(raw)
 }
 
+// 提取评论中真正会被渲染出来的图片（跳过 ``` 代码块，协议由 TOKEN_RE 限定为 http/https）
+export function extractCommentImages (text) {
+  const raw = normalizeShortcodes(text)
+  const out = []
+  let inFence = false
+  TOKEN_RE.lastIndex = 0
+  for (const line of String(raw || '').split('\n')) {
+    if (inFence) {
+      if (FENCE_CLOSE_RE.test(line)) inFence = false
+      continue
+    }
+    if (FENCE_OPEN_RE.test(line)) { inFence = true; continue }
+    let m
+    TOKEN_RE.lastIndex = 0
+    while ((m = TOKEN_RE.exec(line)) !== null) {
+      const g = m.groups || {}
+      if (g.imgUrl) out.push({ url: g.imgUrl, alt: g.imgAlt || '' })
+    }
+  }
+  return out
+}
+
 function pushBareLink (h, rawUrl, trailing) {
   const out = []
   const clean = rawUrl.replace(/[.,;:!?~]+$/, '')
