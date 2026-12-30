@@ -5,6 +5,7 @@ import { interceptRouterError, fixRouterError404 } from '@theme/helpers/other'
 import { setupCodeCopy } from '@theme/helpers/codeCopy'
 import { setupCommandPalette } from '@theme/helpers/commandPalette'
 import { setupReaderTools } from '@theme/helpers/readerTools'
+import { setupSwiftUITheme } from '@theme/helpers/swiftuiTheme'
 import { install } from 'vue-demi'
 import CommunityComments from '@theme/components/CommunityComments.vue'
 import AccessNumber from '@theme/components/AccessNumber.vue'
@@ -34,6 +35,8 @@ export default ({
   fixRouterError404(router)
 
   if (!isServer) {
+    // 全局 Apple SwiftUI 风格覆盖层与一键切换控件（默认启用，可切回经典风格）
+    setupSwiftUITheme()
     setupCodeCopy(router)
     // R13 全局命令面板：Ctrl/Cmd+K 搜索文章与页面、执行动作
     setupCommandPalette(router)
