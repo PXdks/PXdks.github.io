@@ -36,6 +36,9 @@ module.exports = {
 
     theme: "reco",
     themeConfig: {
+        // 404 使用自建的 SwiftUI 风格页面（.vuepress/theme/layouts/404.vue），
+        // 不再加载腾讯公益 404 脚本（其拼图/二维码样式与站点风格不统一）
+        noFoundPageByTencent: false,
          themePicker: {
       colorName1: '#0033FF', // 极浓海蓝
       colorName2: '#8B00FF', // 紫罗兰色

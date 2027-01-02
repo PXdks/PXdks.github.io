@@ -1,9 +1,13 @@
 <template>
-  <section class="theme-container" v-if="!noFoundPageByTencent">
-    <article class="content">
-      <h1>404</h1>
-      <blockquote>{{ getMsg() }}</blockquote>
-      <router-link to="/">Take me home.</router-link>
+  <section class="theme-container ui-404" v-if="!noFoundPageByTencent">
+    <article class="content ui-404-card">
+      <p class="ui-404-code" aria-hidden="true">404</p>
+      <h1 class="ui-404-title">这个页面走丢了</h1>
+      <p class="ui-404-msg">{{ getMsg() }}</p>
+      <div class="ui-404-actions">
+        <router-link class="ui-404-btn ui-404-home" to="/">回到首页</router-link>
+        <button type="button" class="ui-404-btn ui-404-back" @click="goBack">返回上一页</button>
+      </div>
     </article>
   </section>
 </template>
@@ -13,10 +17,10 @@ import { defineComponent, computed, onMounted } from 'vue-demi'
 import { useInstance } from '@theme/helpers/composable'
 
 const msgs = [
-  `There's nothing here.`,
-  `How did we get here?`,
-  `That's a Four-Oh-Four.`,
-  `Looks like we've got some broken links.`
+  '页面可能已被移动或删除，回首页再逛逛吧。',
+  '链接也许输错了一个字符。',
+  '这条小路通向了一片空白。',
+  '换个入口，说不定能遇见更有趣的内容。'
 ]
 
 export default defineComponent({
@@ -31,7 +35,16 @@ export default defineComponent({
       return msgs[Math.floor(Math.random() * msgs.length)]
     }
 
+    const goBack = () => {
+      if (window.history.length > 1) {
+        instance.$router.back()
+      } else {
+        instance.$router.push('/')
+      }
+    }
+
     onMounted(() => {
+      // 仅在主题配置显式开启时加载腾讯公益 404（当前配置为关闭，走上面的自建页面）
       if (noFoundPageByTencent.value) {
         const dom = document.createElement('script')
         dom.setAttribute('homePageName', '回到首页')
@@ -42,35 +55,9 @@ export default defineComponent({
       }
     })
 
-    return { noFoundPageByTencent, getMsg }
+    return { noFoundPageByTencent, getMsg, goBack }
   }
 })
 </script>
 
 <style src="../styles/theme.styl" lang="stylus"></style>
-
-<style lang="stylus">
-.content
-  margin 4rem auto 0
-  max-width 800px
-  padding 0 2rem
-.mod_404
-  .desc
-    .desc_link
-      display: inline-block
-      // margin: 20px 0
-      background: #424242!important
-      color: #ffffff
-      padding: 6px 20px!important
-      text-decoration: none!important
-      border-radius: 4px
-
-@media screen and (max-width: 720px)
-  .mod_404
-    .desc
-      margin: 50px 0
-    .wrapper
-      margin 0!important
-      padding-top 20px
-</style>
-

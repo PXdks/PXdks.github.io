@@ -26,8 +26,10 @@ module.exports = (options, ctx) => ({
     // 不再注册 @vuepress-reco/comments：它会引入 Valine（依赖已停服的 LeanCloud）。
     // Comments / AccessNumber 已由 enhanceApp.js 用自建评论区（失败时自动降级 giscus）与 Vercount 组件覆盖注册。
     '@vuepress/active-header-links',
+    // 图片点击放大统一交给 SwiftUI 覆盖层的灯箱（.ui-img-viewer：多图切换 / 图注 / 键盘 / 锁滚动），
+    // 这里把 medium-zoom 的 selector 指向不存在的元素，避免两套放大在点击时互相拦截。
     ['@vuepress/medium-zoom', {
-      selector: '.theme-reco-content :not(a) > img'
+      selector: '.ui-medium-zoom-disabled'
     }],
     '@vuepress/plugin-nprogress',
     ['@vuepress/plugin-blog', {
